@@ -59,7 +59,8 @@ The Mac Mini deployment should remain the functioning family dashboard and a dev
 Latest acceptance (November 3): Felipe accepts the Apple/iCloud calendar sync
 integration after testing source `be95b2b` on his iPhone. The remaining reported
 UI defect is the medium-height Calendar selector not scrolling through a long
-list; a focused shared-picker frame repair is in progress on
+list; the focused shared-picker frame repair is implemented, validated and
+installed on Felipe's phone (`65de212`), pending his scrolling confirmation on
 `codex/calendar-feedback-widget-today`. Android Calendar acceptance, the widget's
 actual overnight rollover review, previously kept-export cleanup and the stale
 recovery-history flag retain their separate status; Apple acceptance does not

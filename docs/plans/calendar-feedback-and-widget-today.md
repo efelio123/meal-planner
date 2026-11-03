@@ -203,3 +203,12 @@ height. The shared ChoicePicker retains native sheet detents but now owns its
 frame directly, preserves root/header/footer native Views and bounds its scroll
 body. See Calendar QA for targeted validation and physical scroll acceptance.
 Android acceptance, overnight widget review and historical cleanup stay separate.
+
+Picker repair delivery: source `65de212` passes signed Release compilation and
+app/widget signature, Felipe profile, storage entitlements and embedded family
+API/new-picker-marker verification. The verified artifact is retained on the Mac,
+installed in place and launched on Felipe's iPhone. Family health passes; active
+per-phone provenance is updated and the completed build job removed. Loryn's app
+remains unchanged. Physical scrolling at medium/expanded height, search keyboard
+and final-row reachability after settling await Felipe's picker review. Apple's
+Calendar integration acceptance remains recorded independently of this UI fix.

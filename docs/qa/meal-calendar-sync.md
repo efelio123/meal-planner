@@ -233,3 +233,12 @@ Picker follow-up final targeted pass: **7 suites / 148 tests pass**, including
 actual Expo Router recipe/meal flows, picker behavior, native-sheet lifecycle and
 keyboard layout. TypeScript and source ESLint pass. No dependency/API/schema or
 calendar/widget sync logic changes. Physical scrolling remains pending delivery.
+
+Picker repair delivery: source `65de212` passes signed Release compilation and
+app/widget signature, Felipe profile, storage entitlements and embedded family
+API/new-picker-marker verification. The verified artifact is retained on the Mac,
+installed in place and launched on Felipe's iPhone. Family health passes; active
+per-phone provenance is updated and the completed build job removed. Loryn's app
+remains unchanged. Physical scrolling at medium/expanded height, search keyboard
+and final-row reachability after settling await Felipe's picker review. Apple's
+Calendar integration acceptance remains recorded independently of this UI fix.
