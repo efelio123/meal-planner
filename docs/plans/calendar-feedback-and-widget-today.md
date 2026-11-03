@@ -173,3 +173,17 @@ needing persisted baseline arguments; corrected before the passing final checks.
 Automated/native storage tests do not prove physical popup geometry or an actual
 overnight home-screen transition. No live calendar events or DB changes in tests.
 Signed delivery and physical acceptance are recorded separately in QA.
+
+Signed build delivery checkpoint: production source `be95b2b` is hash-verified in
+the preserved Mac workspace. Only reviewed plugin-generated Swift source copies
+are refreshed; no prebuild/dependency/API/DB change. Signed physical-device Release
+build succeeds for the existing family profiles. Strict app/extension signatures,
+both phone profiles, Keychain/App Group, scene lifecycle, embedded family API and
+new JS/native date-selection markers are verified. Hermes stores the progress
+string as UTF-16; the verification checks its actual encoding. Family health passes.
+
+The verified installer is retained privately on the Mac and the completed build
+job is removed. Both phones are unavailable at this checkpoint, so this update is
+NOT installed; active phone-release metadata correctly remains on `2622b77`.
+Physical popup geometry, tab navigation during setup, event-trigger behavior and
+overnight home-screen rollover await phone review. No push/merge is performed.

@@ -216,3 +216,8 @@ reordered week, timezone/DST, stale week, expiry and existing pending-data/scope
 protections. The real iOS extension and Android renderer/test app compile. Owned
 test devices are stopped; existing user simulators/phones/family DB are preserved.
 Physical overnight/geometry review is unrun; signed delivery follows separately.
+
+Signed Release `be95b2b` compiles and passes both iPhone profiles/signatures and
+app/extension date-selection marker verification. The installer is retained on
+the Mac. Both phones are unavailable, so installation and overnight/geometry
+acceptance remain pending; active family phone records are unchanged.
