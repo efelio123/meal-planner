@@ -102,4 +102,35 @@ class WidgetStoreTests {
             assertTrue(store.presentation().getBoolean("needs_reconnect"))
         }
     }
+    private fun planSnapshot(zone:String="America/Phoenix")=JSONObject().put("schema_version",1).put("snapshot_version",2).put("time_zone",zone).put("can_check",true)
+        .put("shopping",JSONObject().put("items",JSONArray())).put("plan",JSONObject().put("days",JSONArray().apply { for(day in 2..8) put(JSONObject().put("date","2026-11-%02d".format(day))) }))
+    @Test fun planDefaultsToTodayAndManualDateResetsAtMidnightOffline() {
+        val(config,_)=binding();config.put("expires_at","2030-01-01T00:00:00Z")
+        val before=Instant.parse("2026-11-04T06:59:59Z");val after=Instant.parse("2026-11-04T07:00:00Z")
+        WidgetStore(context).use { store ->
+            store.update(config);store.commit(config,planSnapshot(),emptyList(),false)
+            assertEquals(1,store.presentation(before).getInt("day"))
+            store.select(config.text("generation"),"plan",6,before)
+            assertEquals(6,store.presentation(before).getInt("day"))
+            store.select(config.text("generation"),"shopping",null,before);store.select(config.text("generation"),"plan",null,before)
+            assertEquals(6,store.presentation(before).getInt("day"))
+            store.fail("offline",config)
+            assertEquals(2,store.presentation(after).getInt("day"))
+            assertEquals(-1,store.presentation(Instant.parse("2026-11-09T18:00:00Z")).getInt("day"))
+        }
+    }
+    @Test fun selectedDateSurvivesReorderedWeekButNotTimeZoneChange() {
+        val snapshot=planSnapshot();val now=Instant.parse("2026-11-04T06:00:00Z")
+        assertEquals(5,WidgetPlanDay.index(snapshot,"2026-11-07","2026-11-03","America/Phoenix",now))
+        snapshot.put("plan",JSONObject().put("days",JSONArray().apply { for(day in 4..10) put(JSONObject().put("date","2026-11-%02d".format(day))) }))
+        assertEquals(3,WidgetPlanDay.index(snapshot,"2026-11-07","2026-11-03","America/Phoenix",now))
+        snapshot.put("time_zone","UTC")
+        assertEquals(0,WidgetPlanDay.index(snapshot,"2026-11-07","2026-11-03","America/Phoenix",now))
+    }
+    @Test fun midnightUsesHouseholdZoneAndCalendarDayAcrossDST() {
+        val snapshot=planSnapshot("America/New_York");val now=Instant.parse("2026-11-01T04:30:00Z")
+        assertEquals(Instant.parse("2026-11-02T05:00:00Z"),WidgetPlanDay.nextMidnight(snapshot,now))
+        assertEquals("2026-11-01",WidgetPlanDay.today(snapshot,Instant.parse("2026-11-02T04:59:59Z")))
+    }
+
 }

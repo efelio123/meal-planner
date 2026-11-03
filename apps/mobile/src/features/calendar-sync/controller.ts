@@ -1,4 +1,5 @@
 import { uuid } from 'expo';
+import type { CalendarChange } from '@/lib/calendar-refresh-events';
 import { api, type GetToken } from '@/lib/api';
 import { calendarStore, scopeKey } from './journal-store';
 import { nativeCalendar } from './native-adapter';
@@ -10,11 +11,14 @@ import type { CalendarJournal, CalendarSettings, CalendarStatus, NativeCalendarA
 // Also serialize across provider remounts/session transitions in this process.
 // A new controller cannot resume a persisted run while an old OS promise lives.
 const scopeTails = new Map<string, Promise<unknown>>();
-type State = { status: CalendarStatus | null; journal: CalendarJournal | null; linkedHere: boolean; writerHere: boolean; busy: boolean; error: string | null; permissionDenied: boolean };
+type State = { status: CalendarStatus | null; journal: CalendarJournal | null; linkedHere: boolean; writerHere: boolean; busy: boolean; error: string | null; permissionDenied: boolean; setupFeedback: 'working' | 'success' | 'error' | null };
 export class CalendarController {
-  private state: State = { status: null, journal: null, linkedHere: false, writerHere: false, busy: false, error: null, permissionDenied: false };
+  private state: State = { status: null, journal: null, linkedHere: false, writerHere: false, busy: false, error: null, permissionDenied: false, setupFeedback: null };
   private listeners = new Set<() => void>();
   private queued = false;
+  private changes: CalendarChange[] = [];
+  private setupPromise: Promise<void> | null = null;
+  private retrySetupAction: (() => Promise<boolean | undefined>) | null = null;
   private stopped = false;
   private tokenGeneration = 0;
   private scope: string;
@@ -62,13 +66,31 @@ export class CalendarController {
     return status;
   }
   refresh = () => this.exclusive(() => this.read());
-  requestSync = () => {
-    if (this.queued || this.stopped || !this.active()) return;
+  requestSync = (change: CalendarChange = { kind: 'plan' }) => {
+    if (this.stopped || !this.active()) return;
+    this.changes.push(change);
+    if (this.queued) return;
     this.queued = true;
-    void this.exclusive(async () => { this.queued = false; await this.sync(); }).catch(() => undefined);
+    void this.exclusive(async () => { const changes = this.changes; this.changes = []; this.queued = false; await this.sync(false, changes); }).catch(() => undefined);
   };
+  initialSetup = (action: () => Promise<boolean | undefined>): Promise<void> => {
+    if (this.setupPromise) return this.setupPromise;
+    this.retrySetupAction = action; const generation = this.tokenGeneration;
+    this.publish({ setupFeedback: 'working' });
+    const work = Promise.resolve().then(action).then((success) => {
+      this.check(); if (!success) throw new Error('The first calendar sync has not completed. Retry to finish setup.');
+      if (generation === this.tokenGeneration) this.publish({ setupFeedback: 'success' });
+    }).catch((error: unknown) => {
+      if (!this.stopped && generation === this.tokenGeneration) this.publish({ setupFeedback: 'error', error: error instanceof Error ? error.message : 'Calendar setup failed. Retry to finish setup.' });
+      throw error;
+    }).finally(() => { if (this.setupPromise === work) this.setupPromise = null; });
+    this.setupPromise = work; return work;
+  };
+  retryInitialSetup = () => this.retrySetupAction ? this.initialSetup(this.state.linkedHere && (this.state.status?.run_pending || this.state.journal?.runId || this.state.journal?.pendingCreate) ? this.syncNow : this.retrySetupAction) : Promise.resolve();
+  dismissSetupFeedback = () => { if (this.state.setupFeedback !== 'working') { this.retrySetupAction = null; this.publish({ setupFeedback: null }); } };
+
   syncNow = () => this.exclusive(() => this.sync());
-  private async sync(cleanup = false) {
+  private async sync(cleanup = false, changes?: CalendarChange[]) {
     const status = await this.read();
     const journal = this.state.journal;
     const credential = this.adapter.available() ? await this.store.credential(this.scope) : null;
@@ -78,6 +100,13 @@ export class CalendarController {
       delete journal.runId; await this.store.save(this.scope, journal); return;
     }
     if (!status.is_manager || !this.state.linkedHere || !credential || !journal) return;
+    if (changes?.length && !journal.runId && !journal.pendingCreate && !journal.cleanup && changes.every((change) => {
+      if (change.kind !== 'recipe' || !change.oldName) return false;
+      return !Object.values(journal.mappings).some((mapping) => {
+        try { const title = JSON.parse(mapping.fingerprint ?? '[]')[0]; return ['Breakfast', 'Lunch', 'Dinner'].some((slot) => title === `${slot} · ${change.oldName}`); }
+        catch { return true; }
+      });
+    })) return;
     cleanup = cleanup || Boolean(journal.cleanup);
     if (!status.enabled && !cleanup && !journal.runId) return;
     if (journal.bindingId !== status.binding_id) throw new Error('The calendar binding changed. Review and reconnect this phone.');
@@ -119,6 +148,7 @@ export class CalendarController {
       this.publish({ journal: { ...journal } });
     }
     if (success) await this.read();
+    return success;
   }
   async destinations() {
     this.check(); const status = await this.refresh(); if (!status.is_manager) throw new Error('Only the calendar manager can connect a calendar.');
@@ -128,7 +158,7 @@ export class CalendarController {
     let status = await this.read(); if (!status.is_manager) throw new Error('Only the calendar manager can connect a calendar.');
     const previous = this.state.journal;
     if (previous && ('create' in destination || destination.id !== previous.calendarId)) throw new Error('Finish or disconnect the saved calendar connection before choosing a different destination. Your existing calendar and events have been kept.');
-    if (previous && this.state.linkedHere) { await this.enableCurrent(settings); return; }
+    if (previous && this.state.linkedHere) return this.enableCurrent(settings);
     await this.adapter.permission(); this.check();
     const credential = await this.store.credential(this.scope, true); if (!credential) throw new Error('Could not securely register this phone.');
     status = await this.client.calendarRegister(this.getToken, this.home, { expected_revision: status.revision,
@@ -143,7 +173,7 @@ export class CalendarController {
     await this.store.save(this.scope, journal);
     await this.client.calendarConfigure(this.getToken, this.home, { ...calendarSettings(settings), enabled: true,
       expected_revision: status.revision, writer_secret: credential.secret });
-    await this.sync();
+    return this.sync();
   });
   private async enableCurrent(settings: CalendarSettings) {
     const status = await this.read(); const credential = await this.store.credential(this.scope);
@@ -154,9 +184,13 @@ export class CalendarController {
     if (!destinations.some((item) => item.id === this.state.journal?.calendarId)) throw new Error('The saved calendar is unavailable or no longer writable. Restore access and retry, or disconnect while keeping its events.');
     await this.client.calendarConfigure(this.getToken, this.home, { ...calendarSettings(settings), enabled: true,
       expected_revision: status.revision, writer_secret: credential.secret });
-    await this.sync();
+    return this.sync();
   }
-  saveSettings = (settings: CalendarSettings) => this.exclusive(() => this.enableCurrent(settings));
+  saveSettings = (settings: CalendarSettings) => this.exclusive(async () => {
+    const status = await this.read();
+    if (status.enabled && !status.run_pending && !this.state.journal?.runId && !this.state.journal?.pendingCreate && JSON.stringify(calendarSettings(status)) === JSON.stringify(calendarSettings(settings))) return false;
+    return this.enableCurrent(settings);
+  });
   disconnect = (remove: boolean) => this.exclusive(async () => {
     let status = await this.read(); const credential = await this.store.credential(this.scope);
     if (!this.state.linkedHere || !credential || !status.is_manager) throw new Error('Use the linked manager phone to disconnect.');
@@ -172,7 +206,7 @@ export class CalendarController {
     }
     status = await this.read(); this.check();
     await this.client.calendarDisconnect(this.getToken, this.home, { writer_secret: credential.secret, expected_revision: status.revision });
-    await this.store.clear(this.scope); await this.read();
+    await this.store.clear(this.scope); this.dismissSetupFeedback(); await this.read();
   });
   transfer = (membershipId: string) => this.exclusive(async () => {
     const status = await this.read(); await this.client.calendarTransfer(this.getToken, this.home, membershipId, status.revision); await this.read();

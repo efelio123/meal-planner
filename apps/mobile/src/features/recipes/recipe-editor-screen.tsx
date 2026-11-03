@@ -64,6 +64,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
   const requestGeneration = useRef(0);
   const mounted = useRef(true);
   const originalRevision = useRef<number | null>(null);
+  const originalCalendarName = useRef<string | null>(null);
   const createRequestId = useRef(newCreateRequestId());
   const pendingSave = useRef<SavePayload | null>(null);
   const pendingUpdateBase = useRef<number | null>(null);
@@ -190,7 +191,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
       const result = await api.recipe(() => latestGetToken.current(), householdId, recipeId!);
       if (!isCurrent()) return;
       const recipe = result.recipe;
-      originalRevision.current = recipe.edit_revision;
+      originalRevision.current = recipe.edit_revision; originalCalendarName.current = recipe.name;
       const loadedDraft = draftFromRecipe(recipe);
       setDraft(loadedDraft);
       const loaded = loadRecipeSections(recipe);
@@ -219,7 +220,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
     scopeRef.current = scope;
     importFlow.current = null; foodFlow.current = null; setImportNotice('');
     requestGeneration.current += 1;
-    originalRevision.current = null;
+    originalRevision.current = null; originalCalendarName.current = null;
     createRequestId.current = newCreateRequestId();
     pendingSave.current = null;
     pendingUpdateBase.current = null;
@@ -394,7 +395,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
     Keyboard.dismiss();
     try {
       const result = editing
-        ? await api.updateRecipe(() => latestGetToken.current(), householdId, recipeId!, payload as RecipeUpdateInput)
+        ? await api.updateRecipe(() => latestGetToken.current(), householdId, recipeId!, payload as RecipeUpdateInput, originalCalendarName.current === null ? undefined : { name: originalCalendarName.current })
         : await api.createRecipe(() => latestGetToken.current(), householdId, payload as RecipeInput);
       if (!mounted.current || scopeRef.current !== requestScope || requestGeneration.current !== generation) return;
       if (payload.ingredient_sections && !sectionsMatchSaved(result.recipe, payload.ingredient_sections, payload.ingredients)) {

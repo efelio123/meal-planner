@@ -1,6 +1,6 @@
 import { calendarSettings } from '@/features/calendar-sync/settings';
 import type { CalendarRunInput, CalendarSettings, CalendarSnapshot, CalendarStatus } from '@/features/calendar-sync/types';
-import { notifyCalendarRefresh } from './calendar-refresh-events';
+import { calendarMutation, notifyCalendarRefresh } from './calendar-refresh-events';
 import type { HouseholdAccess, MemberPermissions, PermissionAction } from './household-permissions';
 import { notifyHouseholdAccessRefresh } from './household-access-events';
 import { apiOrigin } from '@/auth-config';
@@ -196,7 +196,7 @@ const apiErrorMessages: Partial<Record<ApiErrorCode, string>> = {
   SHOPPING_ITEM_ALREADY_EXISTS: 'This item is already on the list. Open it to edit its details.',
 };
 
-async function request<T>(getToken: GetToken, path: string, init?: RequestInit, diagnostics?: StartupDiagnostics): Promise<T> {
+async function request<T>(getToken: GetToken, path: string, init?: RequestInit, diagnostics?: StartupDiagnostics, calendarBefore?: Record<string, unknown>): Promise<T> {
   const requestDiagnostics = path === '/v1/me' ? diagnostics : undefined;
   const tokenStartedAt = Date.now();
   let token: string | null = null;
@@ -241,9 +241,8 @@ async function request<T>(getToken: GetToken, path: string, init?: RequestInit, 
   if ((!init?.method || init.method === 'GET') && /^\/v1\/households\/[^/]+\/(shopping-list|recipes|catalog\/items|meal-plan)(?:\?|$)/u.test(path)) {
     const householdId = path.split('/')[3]; if (householdId) notifyHouseholdAccessRefresh(householdId);
   }
-  if (/^\/v1\/households\/[^/]+\/(meal-plan(?:[/?]|$)|recipes(?:[/?]|$))/u.test(path) && !path.includes('calendar-run') || init?.method === 'PATCH' && /^\/v1\/households\/[^/?]+$/u.test(path)) {
-    const id = path.split('/')[3]; if (id) notifyCalendarRefresh(id);
-  }
+  const calendarChange = calendarMutation(path, init, calendarBefore);
+  if (calendarChange) { const id = path.split('/')[3]; if (id) notifyCalendarRefresh(id, calendarChange); }
   return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
 
@@ -262,8 +261,8 @@ export const api = {
     request<{ household: Household }>(getToken, '/v1/households', { method: 'POST', body: JSON.stringify({ name, time_zone: timeZone }) }),
   household: (getToken: GetToken, householdId: string) =>
     request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'GET' }),
-  updateHousehold: (getToken: GetToken, householdId: string, values: { name?: string; time_zone?: string }) =>
-    request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateHousehold: (getToken: GetToken, householdId: string, values: { name?: string; time_zone?: string }, calendarBefore?: Pick<Household, 'name' | 'time_zone'>) =>
+    request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   householdMembers: (getToken: GetToken, householdId: string) =>
     request<{ members: HouseholdMember[] }>(getToken, `/v1/households/${householdId}/members`, { method: 'GET' }),
   householdMember: (getToken: GetToken, householdId: string, membershipId: string) =>
@@ -310,8 +309,8 @@ export const api = {
     request<MealPlanWeek>(getToken, `/v1/households/${householdId}/meal-plan?${typeof window === 'number' ? `week_offset=${window}` : `start_date=${encodeURIComponent(window)}`}`, { method: 'GET' }),
   createMealPlanEntry: (getToken: GetToken, householdId: string, values: MealPlanEntryInput) =>
     request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries`, { method: 'POST', body: JSON.stringify(values) }),
-  updateMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, values: MealPlanEntryInput & { expected_revision: number }) =>
-    request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, values: MealPlanEntryInput & { expected_revision: number }, calendarBefore?: MealPlanEntry) =>
+    request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   deleteMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, revision: number) =>
     request<void>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}?expected_revision=${revision}`, { method: 'DELETE' }),
   mealPlanShoppingReview: (getToken: GetToken, householdId: string, weekStart: string, weekEnd?: string) =>
@@ -363,8 +362,8 @@ export const api = {
     request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'GET' }),
   createRecipe: (getToken: GetToken, householdId: string, recipe: RecipeInput) =>
     request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes`, { method: 'POST', body: JSON.stringify(recipe) }),
-  updateRecipe: (getToken: GetToken, householdId: string, recipeId: string, values: RecipeUpdateInput) =>
-    request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateRecipe: (getToken: GetToken, householdId: string, recipeId: string, values: RecipeUpdateInput, calendarBefore?: Pick<Recipe, 'name'>) =>
+    request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   archiveRecipe: (getToken: GetToken, householdId: string, recipeId: string) =>
     request<void>(getToken, `/v1/households/${householdId}/recipes/${recipeId}/archive`, { method: 'POST' }),
   restoreRecipe: (getToken: GetToken, householdId: string, recipeId: string) =>

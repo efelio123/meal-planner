@@ -83,7 +83,7 @@ it('requires explicit disconnect before a destination change, preserving the old
 it('settings and disconnect cannot discard an uncertain native create or release its fence', async () => {
   const f = fixture(); f.state.enabled = false; f.state.run_pending = true;
   f.journal().runId = 'unfinished'; f.journal().pendingCreate = 'meal';
-  await expect(f.controller.saveSettings(f.state)).rejects.toThrow('unfinished');
+  await expect(f.controller.saveSettings({ ...f.state, dinner_time: '19:00' })).rejects.toThrow('unfinished');
   await expect(f.controller.disconnect(false)).rejects.toThrow('unfinished');
   await expect(f.controller.syncNow()).rejects.toThrow('uncertain');
   expect(f.journal().runId).toBe('unfinished'); expect(f.journal().pendingCreate).toBe('meal');
@@ -97,13 +97,13 @@ it('reports registration without a journal as same-phone incomplete setup, not a
 });
 it('classifies permission errors while keeping API/provider failures out of phone-settings guidance', async () => {
   const f = fixture(); (f.adapter.permission as jest.Mock).mockRejectedValueOnce(new CalendarPermissionError());
-  await expect(f.controller.saveSettings(f.state)).rejects.toThrow('Full calendar access'); expect(f.controller.snapshot().permissionDenied).toBe(true);
+  await expect(f.controller.saveSettings({ ...f.state, dinner_time: '19:00' })).rejects.toThrow('Full calendar access'); expect(f.controller.snapshot().permissionDenied).toBe(true);
   f.client.calendarConfigure.mockRejectedValueOnce(new Error('Configuration rejected'));
-  await expect(f.controller.saveSettings(f.state)).rejects.toThrow('Configuration rejected'); expect(f.controller.snapshot().permissionDenied).toBe(false);
+  await expect(f.controller.saveSettings({ ...f.state, dinner_time: '19:00' })).rejects.toThrow('Configuration rejected'); expect(f.controller.snapshot().permissionDenied).toBe(false);
 });
 it('does not enable a saved calendar that is no longer writable or visible', async () => {
   const f = fixture(); (f.adapter.destinations as jest.Mock).mockResolvedValue([]);
-  await expect(f.controller.saveSettings(f.state)).rejects.toThrow('unavailable');
+  await expect(f.controller.saveSettings({ ...f.state, dinner_time: '19:00' })).rejects.toThrow('unavailable');
   expect(f.client.calendarConfigure).not.toHaveBeenCalled(); expect(f.journal().calendarId).toBe('calendar');
 });
 
@@ -126,4 +126,50 @@ it('uses fresh token getters without restarting and discards a token resolved af
   const pending = token(); f.controller.stop(); f.controller.start(); finish('previous-scope-token');
   expect(await pending).toBeNull();
   f.controller.updateTokenGetter(async () => 'current-token'); expect(await token()).toBe('current-token');
+});
+
+it('coalesces automatic signals and skips recipe renames with no exported matching meal', async () => {
+  const f = fixture();
+  f.controller.requestSync(); f.controller.requestSync(); f.controller.requestSync();
+  await f.controller.refresh(); expect(f.client.calendarRun).toHaveBeenCalledTimes(1);
+  f.controller.requestSync({ kind: 'recipe', oldName: 'Not planned' });
+  await f.controller.refresh(); expect(f.client.calendarRun).toHaveBeenCalledTimes(1);
+  f.journal().mappings['meal'] = { plannedFor: '2026-11-03', start: '2026-11-03T18:00:00Z', end: '2026-11-03T19:00:00Z', fingerprint: JSON.stringify(['Dinner · Tacos']) };
+  f.controller.requestSync({ kind: 'recipe', oldName: 'Tacos' });
+  await f.controller.refresh(); expect(f.client.calendarRun).toHaveBeenCalledTimes(2);
+});
+it('does not reconcile unchanged calendar settings', async () => {
+  const f = fixture(); await f.controller.saveSettings(defaultCalendarSettings);
+  expect(f.client.calendarConfigure).not.toHaveBeenCalled(); expect(f.client.calendarRun).not.toHaveBeenCalled();
+});
+it('keeps first-setup feedback until acknowledged and never reports an unfinished sync as success', async () => {
+  const f = fixture(); f.state.enabled = false;
+  await expect(f.controller.initialSetup(() => f.controller.saveSettings(defaultCalendarSettings))).resolves.toBeUndefined();
+  expect(f.controller.snapshot().setupFeedback).toBe('success');
+  f.controller.dismissSetupFeedback(); await f.controller.syncNow();
+  expect(f.controller.snapshot().setupFeedback).toBeNull();
+  await expect(f.controller.initialSetup(async () => false)).rejects.toThrow('not completed');
+  expect(f.controller.snapshot().setupFeedback).toBe('error');
+});
+it('retries the saved unfinished initial run instead of registering another writer', async () => {
+  const f = fixture();
+  f.client.calendarRun.mockRejectedValueOnce(new Error('network'));
+  await expect(f.controller.initialSetup(f.controller.syncNow)).rejects.toThrow('network');
+  expect(f.controller.snapshot().setupFeedback).toBe('error');
+  await f.controller.retryInitialSetup();
+  expect(f.controller.snapshot().setupFeedback).toBe('success'); expect(f.client.calendarRegister).not.toHaveBeenCalled();
+});
+it('does not publish a success result from setup after the session stops', async () => {
+  const f = fixture(); let resolve!: (value: boolean) => void;
+  const work = f.controller.initialSetup(() => new Promise<boolean>((done) => { resolve = done; }));
+  await Promise.resolve(); f.controller.stop(); resolve(true);
+  await expect(work).rejects.toThrow('account'); expect(f.controller.snapshot().setupFeedback).not.toBe('success');
+});
+
+it('clears setup feedback and its retry action after disconnecting the destination', async () => {
+  const f = fixture();
+  await f.controller.initialSetup(f.controller.syncNow);
+  expect(f.controller.snapshot().setupFeedback).toBe('success');
+  await f.controller.disconnect(false); await f.controller.retryInitialSetup();
+  expect(f.controller.snapshot().setupFeedback).toBeNull(); expect(f.client.calendarRun).toHaveBeenCalledTimes(1);
 });

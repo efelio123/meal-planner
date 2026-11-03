@@ -14,6 +14,8 @@ import java.net.URI
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.time.Instant
+import java.time.ZoneId
+import java.time.LocalDate
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -38,6 +40,19 @@ internal fun widgetDatabase(context:Context):String {
 }
 
 /** Credential-protected, excluded-from-backup SQLite. Transactions also fence other processes. */
+internal object WidgetPlanDay {
+    fun zone(snapshot:JSONObject):ZoneId = runCatching { ZoneId.of(snapshot.optString("time_zone","UTC")) }.getOrDefault(ZoneId.of("UTC"))
+    fun today(snapshot:JSONObject,now:Instant)=now.atZone(zone(snapshot)).toLocalDate().toString()
+    fun index(snapshot:JSONObject,date:String?,selectedOn:String?,selectedZone:String?,now:Instant):Int {
+        val today=today(snapshot,now)
+        val wanted=if(selectedOn==today && selectedZone==zone(snapshot).id) date ?: today else today
+        val days=snapshot.optJSONObject("plan")?.optJSONArray("days") ?: JSONArray()
+        val keys=(0 until days.length()).map { days.optJSONObject(it)?.optString("date") }
+        return keys.indexOf(wanted).takeIf { it>=0 } ?: keys.indexOf(today)
+    }
+    fun nextMidnight(snapshot:JSONObject,now:Instant):Instant=now.atZone(zone(snapshot)).toLocalDate().plusDays(1).atStartOfDay(zone(snapshot)).toInstant()
+}
+
 internal class WidgetStore(context:Context):SQLiteOpenHelper(context,widgetDatabase(context),null,1) {
     companion object { private val lock=Any() }
     init { setWriteAheadLoggingEnabled(true) }
@@ -121,21 +136,27 @@ internal class WidgetStore(context:Context):SQLiteOpenHelper(context,widgetDatab
             set(db,"snapshot",snapshot.toString());set(db,"error",if(changed) "changed" else "")
         }
     }
-    fun select(generation:String,mode:String?,day:Int?) = tx { db ->
+    fun select(generation:String,mode:String?,day:Int?,now:Instant=Instant.now()) = tx { db ->
         if(json(get(db,"config"))?.text("generation")!=generation) return@tx
         if(mode in listOf("shopping","plan")) set(db,"view",mode!!)
-        if(day!=null && day in 0..6) set(db,"day",day.toString())
+        if(day!=null && day in 0..6) {
+            val snapshot=json(get(db,"snapshot")) ?: return@tx
+            val date=snapshot.optJSONObject("plan")?.optJSONArray("days")?.optJSONObject(day)?.text("date") ?: return@tx
+            set(db,"selected_plan_date",date);set(db,"selected_plan_on",WidgetPlanDay.today(snapshot,now));set(db,"selected_plan_zone",WidgetPlanDay.zone(snapshot).id)
+        }
     }
-    fun presentation():JSONObject = tx { db ->
+    fun presentation(now:Instant=Instant.now()):JSONObject = tx { db ->
         val config=json(get(db,"config")) ?: JSONObject()
         val error=get(db,"error") ?: ""
-        val expired=expiry(config)<=Instant.now()
+        val expired=expiry(config)<=now
         val count=db.rawQuery("SELECT count(*) FROM outbox",null).use { it.moveToFirst();it.getInt(0) }
+        val cached=json(get(db,"snapshot")) ?: JSONObject()
+        val day=WidgetPlanDay.index(cached,get(db,"selected_plan_date"),get(db,"selected_plan_on"),get(db,"selected_plan_zone"),now)
         JSONObject().put("available",true).put("enabled",config.length()>0).put("config",config)
             .put("needs_reconnect",error=="reconnect" || (config.optBoolean("registered") && expired))
             .put("pending_count",count).put("pending_items",JSONArray().apply {
                 db.rawQuery("SELECT item FROM outbox",null).use { c -> while(c.moveToNext()) put(c.getString(0)) }
-            }).put("state",error).put("view",get(db,"view") ?: "shopping").put("day",get(db,"day")?.toIntOrNull() ?: 0).apply {
+            }).put("state",error).put("view",get(db,"view") ?: "shopping").put("day",day).apply {
                 if(!expired && error!="reconnect") json(get(db,"snapshot"))?.let { put("snapshot",it) }
             }
     }
@@ -259,5 +280,6 @@ internal object WidgetWorker {
               catch (_:Exception) { store.fail("offline",config) }
         }
         MealPlannerWidget.refreshAll(context)
+        WidgetDayRefresh.schedule(context)
     }
 }

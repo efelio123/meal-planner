@@ -170,7 +170,7 @@ describe('Recipes through the actual Expo Router', () => {
     await screen.findByLabelText('Reorder Milk, position 1 of 2');
     await fireEvent(screen.getByLabelText('Reorder Milk, position 1 of 2'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ expected_revision: 1, ingredients: [expect.objectContaining({ amount: '3', note: 'second occurrence' }), expect.objectContaining({ amount: '1/2' })] })));
+    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ expected_revision: 1, ingredients: [expect.objectContaining({ amount: '3', note: 'second occurrence' }), expect.objectContaining({ amount: '1/2' })] }), expect.objectContaining({ name: expect.any(String) })));
     expect(await screen.findByRole('button', { name: 'Reload latest recipe' })).toBeTruthy();
     expect(screen.getByTestId('recipe-sortable-grid').props.data[0].note).toBe('second occurrence');
     await fireEvent.press(screen.getByRole('button', { name: 'Reload latest recipe' }));
@@ -273,7 +273,7 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', saved.id, expect.objectContaining({
       ingredients: [expect.objectContaining({ amount: null, unit_code: 'cup' })],
-    })));
+    }), expect.objectContaining({ name: expect.any(String) })));
   });
 
   it.each(['grid', 'list'] as const)('refreshes an empty/short %s library and retains search and view through success and retry', async (mode) => {
@@ -824,7 +824,7 @@ describe('Recipes through the actual Expo Router', () => {
 
     await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({
       expected_revision: 1, name: 'Updated Tomato Soup',
-    })));
+    }), expect.objectContaining({ name: expect.any(String) })));
     expect(await screen.findByText('Updated Tomato Soup')).toBeTruthy();
     await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/recipe-1'));
     expect(mockedApi.recipe).toHaveBeenCalledTimes(4);
@@ -973,7 +973,7 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await screen.findByText('Other ingredients');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [{ name: 'Sauce' }], ingredients: [expect.objectContaining({ amount: '3', note: 'potatoes', section_position: null }), expect.objectContaining({ amount: '1/2', note: 'sauce', section_position: 0 })] })));
+    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [{ name: 'Sauce' }], ingredients: [expect.objectContaining({ amount: '3', note: 'potatoes', section_position: null }), expect.objectContaining({ amount: '1/2', note: 'sauce', section_position: 0 })] }), expect.objectContaining({ name: expect.any(String) })));
   });
 
   it('moves an occurrence through Ingredient Details and saves its measurement and note with its new section', async () => {
@@ -988,7 +988,7 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Save ingredient' }));
     await screen.findByText('Note: sauce');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [{ name: 'Chicken' }, { name: 'Mash' }], ingredients: [expect.objectContaining({ amount: '3', note: 'potatoes', section_position: 1 }), expect.objectContaining({ amount: '1/2', note: 'sauce', section_position: 1 })] })));
+    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [{ name: 'Chicken' }, { name: 'Mash' }], ingredients: [expect.objectContaining({ amount: '3', note: 'potatoes', section_position: 1 }), expect.objectContaining({ amount: '1/2', note: 'sauce', section_position: 1 })] }), expect.objectContaining({ name: expect.any(String) })));
   });
 
   it('removes the final section, keeps every ingredient and sends an explicit empty section list', async () => {
@@ -1003,7 +1003,7 @@ describe('Recipes through the actual Expo Router', () => {
     await screen.findByText('Note: keep me');
     expect(screen.queryByText('Other ingredients')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [], ingredients: [expect.objectContaining({ amount: '1/2', note: 'keep me' })] })));
+    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'recipe-1', expect.objectContaining({ ingredient_sections: [], ingredients: [expect.objectContaining({ amount: '1/2', note: 'keep me' })] }), expect.objectContaining({ name: expect.any(String) })));
   });
 
   it.each(['/recipes/create', '/plan/recipe-create'])('keeps a new draft on Back until Discard is chosen from %s', async (path) => {

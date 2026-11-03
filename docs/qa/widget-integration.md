@@ -199,3 +199,20 @@ workspace, prior signed-app recovery archive and guarded route/tunnel cleanup ar
 prepared. Consumer signing is awaiting Xcode account/profile refresh; no phone
 update or widget connection is claimed. See `widget-phone-review.md` for the
 current boundary, prepared artifacts, signing evidence and acceptance steps.
+
+## Today and midnight rollover — November 3
+
+Resolve Today from ISO dates in the household snapshot time zone. Manual date
+selection lasts through that household day; tab switching preserves it and next
+midnight returns to Today. Ignore legacy undated indices. Cached weeks without
+Today show an update hint. Preserve shopping paging and expiry/session fences.
+iOS prepares midnight/expiry timeline entries; Android schedules local date-only
+work and handles system date/time/time-zone updates. OS delivery timing remains
+platform controlled; no minute polling or exact-alarm permission is introduced.
+
+**13 iOS XCTest cases** and **8 Android instrumentation cases** pass on owned
+isolated simulator/emulator devices, covering midnight/offline/manual selection,
+reordered week, timezone/DST, stale week, expiry and existing pending-data/scope
+protections. The real iOS extension and Android renderer/test app compile. Owned
+test devices are stopped; existing user simulators/phones/family DB are preserved.
+Physical overnight/geometry review is unrun; signed delivery follows separately.

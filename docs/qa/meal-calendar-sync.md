@@ -1,11 +1,11 @@
-# F12 — one-phone native calendar sync
+# F12 â€” one-phone native calendar sync
 
 Prepared locally November 2, 2026 on `codex/native-calendar-sync`.
 This is not a live rollout or physical-device acceptance record.
 
 ## Implemented
 
-- Profile → Calendar sync: native-stack page (`Screen layout="tab-stack"`).
+- Profile â†’ Calendar sync: native-stack page (`Screen layout="tab-stack"`).
   Manager setup, existing writable/new calendar, three editable meal times,
   common event length, household time zone, last success, retry, disconnect
   (Keep/Remove) and Owner manager transfer. Other members see read-only status.
@@ -30,7 +30,7 @@ This is not a live rollout or physical-device acceptance record.
   remain local; unrelated calendar contents are never uploaded.
 - Automatic foreground and successful Plan/Recipe/household refresh/mutation
   triggers; work coalesces and serializes across provider remounts. Meal saves do
-  not wait for calendar writes. Rolling coverage: local today −7 through +90.
+  not wait for calendar writes. Rolling coverage: local today âˆ’7 through +90.
 
 ## Automated validation
 
@@ -66,7 +66,7 @@ phone installation, merge or push is part of this local implementation.
   differ. Android app-created calendars are explicitly local-only. Prefer an
   existing shared family calendar; creating a calendar does not share it.
 
-## Physical/native release gate — UNRUN
+## Physical/native release gate â€” UNRUN
 
 Felipe says an iPhone will be available later. Before calling this feature ready:
 
@@ -104,7 +104,7 @@ same eleven counts. Every integration is disabled, with no registered writer.
 No working server was stopped/restarted. The family Mac database, Render and
 both installed phone apps were not changed.
 
-## Validation results — November 2
+## Validation results â€” November 2
 
 - Full disposable-PostgreSQL API suite: **251 passed** on the final API changes;
   Ruff passes. The calendar migration upgrade/downgrade and backfill/guard checks
@@ -126,7 +126,7 @@ both installed phone apps were not changed.
 Implementation commits: API/migration `50ca88f`; mobile `cd34fce`. Commits are
 local on the feature branch; nothing was pushed, merged or deployed.
 
-## First iPhone setup report and repair — November 3
+## First iPhone setup report and repair â€” November 3
 
 Felipe confirms full access is acceptable and should stay. He reports repeated
 calendar choices in Create in account, failed initial Enable, duplicated Enable
@@ -156,7 +156,7 @@ After Felipe confirms unlock, remote launch of the installed calendar repair
 succeeds and the family API remains healthy. Setup and event operations are
 left to his explicit phone review; launch success is not provider acceptance.
 
-## Calendar actions and refresh follow-up � November 3
+## Calendar actions and refresh follow-up — November 3
 
 Source `2622b77` makes page actions visibly outlined buttons, including Cancel,
 Retry, phone settings and Disconnect/change. Meal-time entry uses shared buttons;
@@ -171,3 +171,18 @@ is installed in place and launched on Felipe's phone against the family API.
 The API/database are unchanged and health passes. Physical geometry, sustained-
 open behavior and provider acceptance await Felipe's review. The stale Previous
 exports history flag after Remove synced meals remains a separate backend follow-up.
+
+## Setup feedback and trigger filtering — November 3
+
+Approved plan: `docs/plans/calendar-feedback-and-widget-today.md`.
+First setup has page-scoped progress/result feedback; automatic reconciliation
+never shows that popup. Disconnect is outlined with semantic red text. GETs,
+shopping-review calls, ingredients/directions/cover edits and unchanged saves do
+not signal calendar work. Status reads are distinct from event reconciliation.
+True foregrounding and saved event-affecting changes retain the existing journal,
+server-authority fences and full Calendar access.
+
+Final targeted validation: **15 suites / 249 mobile tests**, TypeScript and source
+ESLint pass. No backend/schema/family DB/calendar events are modified by tests.
+Signed phone delivery and physical visual/overnight review remain separate gates.
+Historical kept-export cleanup and the stale recovery flag are still future work.

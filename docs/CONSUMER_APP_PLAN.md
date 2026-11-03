@@ -234,13 +234,14 @@ Felipe confirms unlock; actual provider/recovery acceptance remains pending. No 
 change or manual family-state reset is performed.
 See `docs/plans/calendar-setup-recovery.md`.
 
-November 3 testing follow-up (proposed, not implemented): both family phones now
+November 3 testing follow-up (approved and implemented locally): both family phones now
 have the verified calendar repair/widget build. Felipe requests first-setup-only
 progress/success feedback, calendar sync only on real app opening and saved
 calendar-relevant changes, a red-text outlined Disconnect button, and widgets
 following Today with midnight rollover. Investigation confirms reads currently
 emit calendar-change notifications and widget selection defaults to index zero.
-See `docs/plans/calendar-feedback-and-widget-today.md` for the review plan.
+See `docs/plans/calendar-feedback-and-widget-today.md` for implementation and
+`docs/qa/meal-calendar-sync.md` / `docs/qa/widget-integration.md` for validation.
 Previously kept exports have no later cleanup UI after a separate binding is
 started; track scoped historical-destination cleanup as future work. Avoid
 implying new-calendar disconnect can clean an old destination. The stale recovery

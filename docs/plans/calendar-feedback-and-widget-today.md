@@ -1,6 +1,6 @@
 # Calendar setup feedback, sync triggers and widget Today
 
-Status: proposed for Felipe review; no implementation yet.
+Status: approved by Felipe November 3; implemented on codex/calendar-feedback-widget-today.
 Branch: codex/calendar-setup-recovery (clean at 9dae1d0 when investigated).
 
 ## Goal
@@ -31,7 +31,7 @@ Keep the existing one-manager/one-phone calendar model and family data.
 ### First setup feedback and button styling
 
 - On confirmed Enable sync / Finish initial setup, show a small progress popup
-  with ActivityIndicator and "Working on calendar sync…". It belongs to the
+  with ActivityIndicator and "Working on calendar syncâ€¦". It belongs to the
   Calendar sync page under Profile, not a global modal; the app's native tab
   navigation stays available. Use the existing tab-stack Screen/safe-area owner.
 - Disable conflicting setup controls while this operation runs. Navigating away
@@ -137,10 +137,39 @@ implementation validation. Historical full-suite results remain historical.
 
 - Manual widget day selection lasts until the next household midnight (recommended).
 - Historical kept-export cleanup is future work; add clear consequence wording now.
-- This is a medium follow-up; wait for Felipe's plan approval before code/config edits.
+- Felipe approved this plan and direct implementation November 3.
 
 ## Official references consulted
 
 - Expo SDK58 Calendar (~58.0.6): https://docs.expo.dev/versions/v58.0.0/sdk/calendar/
 - Apple WidgetKit timelines: https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date
 - Android Glance state/updates: https://developer.android.com/develop/ui/compose/glance/glance-app-widget
+
+## Implementation and validation
+
+The Calendar request boundary only signals relevant mutations, using persisted
+before-values from recipe/meal/household editors for no-op detection. Recipe rename
+signals check exported mappings. Reads, shopping-review work and unrelated recipe
+content are quiet. Only genuine background-to-active transitions sync, excluding
+native inactive/active cycles. Signals coalesce; identical settings do not reconcile.
+
+Initial setup owns explicit controller feedback until acknowledged, survives page
+navigation, reports success only after a complete run, and retries saved unfinished
+work. Screen's fixed footer preserves the tab-stack safe-area frame/native tabs.
+Automatic sync is quiet. Disconnect is outlined with semantic red text. Kept-copy
+consequences are explained; historical cleanup remains future work.
+
+iOS precomputes future midnight/expiry timeline entries. Android uses dated manual
+selection, local midnight work without network constraints and date/time-zone
+broadcasts; fetched snapshots reschedule household midnight. No exact alarm, new
+dependency, project regeneration or migration. Legacy raw indices are ignored;
+expired/outdated weeks never masquerade as Today. Shopping paging is retained.
+
+Final validation: **15 suites / 249 mobile tests**, TypeScript and source ESLint
+pass. **13 iOS native XCTest cases** and **8 Android instrumentation cases** pass;
+real extension and renderer compile. Initial failures exposed a Swift initialization
+error, duplicated mock property, Jest dynamic-import incompatibility and assertions
+needing persisted baseline arguments; corrected before the passing final checks.
+Automated/native storage tests do not prove physical popup geometry or an actual
+overnight home-screen transition. No live calendar events or DB changes in tests.
+Signed delivery and physical acceptance are recorded separately in QA.

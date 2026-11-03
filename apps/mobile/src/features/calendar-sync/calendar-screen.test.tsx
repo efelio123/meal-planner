@@ -22,7 +22,7 @@ jest.mock('@/hooks/use-household-state', () => ({ useHouseholdState: () => ({ se
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => { const registry = jest.requireActual('@/constants/theme'); return registry.ThemePalettes[registry.DEFAULT_THEME_ID].light; } }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/features/native-sheets/native-sheet-context', () => ({ useNativeSheetFlow: () => ({ scope: 'fixture', present: jest.fn() }) }));
-jest.mock('@/components/screen', () => ({ Screen: ({ children, ...props }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => Promise<void> }) => { const React = jest.requireActual('react'); const { View } = jest.requireActual('react-native'); return React.createElement(View, { ...props, testID: 'calendar-frame' }, children); } }));
+jest.mock('@/components/screen', () => ({ Screen: ({ children, footer, ...props }: { footer?: React.ReactNode; children: React.ReactNode; refreshing?: boolean; onRefresh?: () => Promise<void> }) => { const React = jest.requireActual('react'); const { View } = jest.requireActual('react-native'); return React.createElement(View, { ...props, testID: 'calendar-frame' }, children, footer); } }));
 jest.mock('@/components/themed-controls', () => {
   const React = jest.requireActual('react'); const { Pressable, Text } = jest.requireActual('react-native');
   const button = (secondary: boolean) => function MockButton({ title, onPress, disabled, accessibilityLabel }: { title: string; onPress: () => void; disabled?: boolean; accessibilityLabel?: string }) { return React.createElement(Pressable, { testID: secondary ? 'calendar-secondary' : title === 'Transfer calendar management' ? 'calendar-admin' : 'calendar-primary', accessibilityRole: 'button', accessibilityLabel: accessibilityLabel ?? title, onPress, disabled }, React.createElement(Text, null, title)); };
@@ -34,9 +34,11 @@ jest.mock('@/features/catalog/choice-picker', () => ({ ChoicePicker: ({ label, c
 } }));
 beforeEach(() => {
   listeners.clear();
-  mockState = { status: { ...status }, journal: null, linkedHere: false, writerHere: false, busy: false, error: null, permissionDenied: false };
+  mockState = { status: { ...status }, journal: null, linkedHere: false, writerHere: false, busy: false, error: null, permissionDenied: false, setupFeedback: null };
   mockController = { identity: 'fixture', snapshot: () => mockState, subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     adapter: { available: () => true }, refresh: jest.fn(async () => {}), destinations: jest.fn(async () => destinations),
+    initialSetup: jest.fn(async (action: () => Promise<unknown>) => { publish({ setupFeedback: 'working' }); try { await action(); publish({ setupFeedback: 'success' }); } catch (error) { publish({ setupFeedback: 'error', error: (error as Error).message }); throw error; } }),
+    retryInitialSetup: jest.fn(async () => {}), dismissSetupFeedback: jest.fn(() => publish({ setupFeedback: null })),
     connect: jest.fn(async () => {}), saveSettings: jest.fn(async () => {}), syncNow: jest.fn(async () => {}), disconnect: jest.fn(async () => {}), transfer: jest.fn(async () => {}) } as unknown as CalendarController;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -63,6 +65,7 @@ it('replaces a failed setup form with one same-phone finish action while preserv
   await render(<CalendarSyncScreen />); await prepare(); await fireEvent.press(screen.getByRole('button', { name: 'Enable sync' }));
   const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
   await act(async () => { buttons?.find((button) => button.text === 'Enable sync')?.onPress?.(); });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
   await screen.findByRole('button', { name: 'Finish calendar setup' });
   expect(screen.queryByText('Choose a destination')).toBeNull(); expect(screen.queryByRole('button', { name: 'Enable sync' })).toBeNull();
   expect(screen.getAllByTestId('calendar-primary')).toHaveLength(1); expect(screen.queryByRole('button', { name: 'Open phone settings' })).toBeNull();
@@ -111,4 +114,34 @@ it('does not animate pull-to-refresh for automatic work, but does for an explici
   await act(() => { void screen.getByTestId('calendar-frame').props.onRefresh(); });
   expect(screen.getByTestId('calendar-frame').props.refreshing).toBe(true);
   await act(async () => { finish(); }); expect(screen.getByTestId('calendar-frame').props.refreshing).toBe(false);
+});
+
+it('shows setup progress and success only for confirmed setup, retaining its result across navigation', async () => {
+  const view = await render(<CalendarSyncScreen />); await prepare();
+  let finish!: () => void;
+  (mockController.connect as jest.Mock).mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Enable sync' }));
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+  await act(() => { buttons?.find((button) => button.text === 'Enable sync')?.onPress?.(); });
+  expect(screen.getByLabelText('Calendar setup in progress')).toBeTruthy();
+  expect(screen.queryByText('Calendar synced successfully')).toBeNull();
+  await view.unmount(); await act(async () => { finish(); });
+  await render(<CalendarSyncScreen />);
+  expect(screen.getByText('Calendar synced successfully')).toBeTruthy();
+  expect(mockController.connect).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByText('Calendar synced successfully')).toBeNull();
+});
+it('keeps automatic work quiet and offers explicit retry after a failed initial sync', async () => {
+  await render(<CalendarSyncScreen />);
+  await act(() => publish({ busy: true }));
+  expect(screen.queryByText('Working on calendar sync…')).toBeNull();
+  await act(() => publish({ busy: false })); await prepare();
+  (mockController.connect as jest.Mock).mockRejectedValueOnce(new Error('Provider is offline'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Enable sync' }));
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+  await act(async () => { buttons?.find((button) => button.text === 'Enable sync')?.onPress?.(); });
+  expect(screen.queryByText('Calendar synced successfully')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry calendar setup' })); expect(mockController.retryInitialSetup).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' })); expect(screen.queryByText('Calendar setup needs attention')).toBeNull();
 });

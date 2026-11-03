@@ -350,7 +350,7 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('button', { name: `Edit ${title}, ${slotLabel}` });
     expect(screen.getByText('Friday dinner')).toBeTruthy();
-    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'special', expect.objectContaining({ expected_revision: 1, recipe_id: null, entry_type: kind, detail: 'Friday dinner' }));
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'special', expect.objectContaining({ expected_revision: 1, recipe_id: null, entry_type: kind, detail: 'Friday dinner' }), expect.objectContaining({ id: expect.any(String) }));
     await reveal('special');
     await fireEvent.press(screen.getByRole('button', { name: new RegExp(`Remove ${title}, ${slotLabel}`) }));
     await screen.findByRole('button', { name: `Add ${slotLabel}` });
@@ -378,7 +378,7 @@ describe('meal planning through the Expo Router', () => {
     await screen.findByRole('button', { name: 'Edit Soup, Dinner' });
     expect(mockedApi.updateMealPlanEntry).toHaveBeenLastCalledWith(expect.any(Function), household.id, 'switch', {
       planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-soup', expected_revision: 2,
-    });
+    }, expect.objectContaining({ id: expect.any(String) }));
   });
 
   it('adds the special entry to the selected day and slot once, and keeps failure retryable', async () => {
@@ -850,7 +850,7 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'entry-existing', expect.objectContaining({
       planned_for: '2026-10-05', meal_slot: 'breakfast', recipe_id: 'recipe-stew', expected_revision: 1,
-    })));
+    }), expect.objectContaining({ id: expect.any(String) })));
     expect(await screen.findByRole('button', { name: 'Edit Stew, Breakfast' })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Stew, Breakfast' }));

@@ -23,8 +23,12 @@ export function CalendarSyncProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!controller || !home || !controller.adapter.available()) return;
     controller.requestSync();
-    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') controller.requestSync(); });
-    const unsubscribe = subscribeCalendarRefresh((id) => { if (id === home) controller.requestSync(); });
+    let backgrounded = AppState.currentState === 'background';
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') backgrounded = true;
+      if (state === 'active' && backgrounded) { backgrounded = false; controller.requestSync(); }
+    });
+    const unsubscribe = subscribeCalendarRefresh((id, change) => { if (id === home) controller.requestSync(change); });
     return () => { subscription.remove(); unsubscribe(); };
   }, [controller, home]);
   return <CalendarContext value={controller}>{children}</CalendarContext>;

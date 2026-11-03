@@ -1,4 +1,5 @@
 import { api, ApiError, type GetToken } from '@/lib/api';
+import { subscribeCalendarRefresh } from './calendar-refresh-events';
 
 const fetchMock = jest.fn();
 
@@ -436,5 +437,24 @@ describe('calendar configuration request contract', () => {
     const [url, request] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/v1\/households\/fixture-household\/calendar-sync$/u); expect(request.method).toBe('PUT');
     expect(JSON.parse(request.body)).toEqual({ breakfast_time: '07:30', lunch_time: '12:15', dinner_time: '18:45', duration_minutes: 30, enabled, expected_revision: 4, writer_secret: 'fixture-writer' });
+  });
+});
+
+describe('calendar mutation notifications at the real request boundary', () => {
+  it('does not signal for navigation, no-op saves or failed mutations; signals a changed saved meal', async () => {
+    const listener = jest.fn(); const unsubscribe = subscribeCalendarRefresh(listener);
+    const token = async () => 'fixture'; globalThis.fetch = fetchMock;
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ entry: {}, recipe: {}, entries: [] }), { status: 200 }));
+    const entry = { id: 'e', planned_for: '2026-11-03', meal_slot: 'dinner', entry_type: 'recipe', recipe_id: 'r', detail: null } as import('./api').MealPlanEntry;
+    try {
+      await api.mealPlan(token, 'home'); await api.recipes(token, 'home'); await api.recipe(token, 'home', 'r');
+      await api.updateMealPlanEntry(token, 'home', 'e', { planned_for: entry.planned_for, meal_slot: 'dinner', recipe_id: 'r', expected_revision: 1 }, entry);
+      await api.updateRecipe(token, 'home', 'r', { expected_revision: 1, name: 'Tacos', steps: ['Changed'] }, { name: 'Tacos' });
+      expect(listener).not.toHaveBeenCalled();
+      await api.updateMealPlanEntry(token, 'home', 'e', { planned_for: '2026-11-04', meal_slot: 'dinner', recipe_id: 'r', expected_revision: 1 }, entry);
+      expect(listener).toHaveBeenCalledTimes(1); expect(listener).toHaveBeenCalledWith('home', { kind: 'plan' });
+      fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }));
+      await expect(api.deleteMealPlanEntry(token, 'home', 'e', 1)).rejects.toThrow(); expect(listener).toHaveBeenCalledTimes(1);
+    } finally { unsubscribe(); }
   });
 });

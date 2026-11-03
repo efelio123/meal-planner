@@ -58,11 +58,15 @@ struct MealWidgetProvider:TimelineProvider {
     Task {
       // A timeline refresh must not recursively request another timeline refresh.
       await WidgetService.shared.sync(reload:false)
-      let state=(try? WidgetStore().presentation()) ?? [:]
+      let now=Date();let store=try? WidgetStore()
+      let state=(try? store?.presentation(now:now)) ?? [:]
       let config=state["config"] as? WidgetJSON ?? [:]
-      let expiry=widgetDate(config["expires_at"]) ?? Date().addingTimeInterval(1800)
-      let next=max(Date().addingTimeInterval(60),min(Date().addingTimeInterval(1800),expiry))
-      completion(Timeline(entries:[MealWidgetEntry(date:Date(),state:state)],policy:.after(next)))
+      let snapshot=state["snapshot"] as? WidgetJSON ?? [:]
+      let expiry=widgetDate(config["expires_at"])
+      let dates=WidgetPlanDay.timelineDates(now:now,snapshot:snapshot,expiry:expiry)
+      let entries=dates.map { date in MealWidgetEntry(date:date,state:(try? store?.presentation(now:date)) ?? [:]) }
+      let next=max(now.addingTimeInterval(60),min(now.addingTimeInterval(1800),expiry ?? now.addingTimeInterval(1800)))
+      completion(Timeline(entries:entries,policy:.after(next)))
     }
   }
 }
@@ -76,7 +80,7 @@ struct MealWidgetContent:View {
   private var generation:String { config["generation"] as? String ?? "" }
   private var pending:Int { entry.state["pending_count"] as? Int ?? 0 }
   private var days:[WidgetJSON] { (snapshot["plan"] as? WidgetJSON)?["days"] as? [WidgetJSON] ?? [] }
-  private var day:Int { min(6,max(0,entry.state["day"] as? Int ?? 0)) }
+  private var day:Int { entry.state["day"] as? Int ?? -1 }
   private var scheme:String { Bundle.main.object(forInfoDictionaryKey:"MealPlannerWidgetScheme") as? String ?? "mealplanner" }
   private var shoppingURL:URL { URL(string:scheme+"://shopping")! }
   private var planURL:URL { URL(string:scheme+"://plan")! }
@@ -120,7 +124,7 @@ struct MealWidgetContent:View {
             Text(snapshot["household_name"] as? String ?? "Meal Planner").font(.caption.weight(.semibold)).lineLimit(1)
             Spacer()
             ForEach(["shopping","plan"],id:\.self) { mode in
-              Button(intent:MealWidgetView(generation,mode,day)) { Text(mode=="shopping" ? "Shopping":"Plan").font(.caption.weight(entry.state["view"] as? String == mode ? .bold:.regular)) }
+              Button(intent:MealWidgetView(generation,mode,-1)) { Text(mode=="shopping" ? "Shopping":"Plan").font(.caption.weight(entry.state["view"] as? String == mode ? .bold:.regular)) }
                 .buttonStyle(.plain).foregroundStyle(color("primary"))
             }
           }
@@ -202,6 +206,7 @@ struct MealWidgetContent:View {
           }
         }.foregroundStyle(color("primary"))
       }
+      if days.indices.contains(day) {
       let selected=days[day]
       let meals=selected["meals"] as? [WidgetJSON] ?? []
       Text(stamp(selected["date"] as? String ?? "","EEEE, MMM d")).font(.caption.weight(.semibold))
@@ -212,6 +217,7 @@ struct MealWidgetContent:View {
           Spacer(minLength:0)
         }.font(.caption2)
       }
+      } else { Text("Today’s plan needs an update").font(.caption) }
       Link("Open Plan",destination:planURL).font(.caption2).foregroundStyle(color("primary"))
     }
   }

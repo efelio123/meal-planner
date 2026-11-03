@@ -1,5 +1,6 @@
 package expo.modules.mealplannerwidgets
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -43,14 +44,20 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -112,7 +119,7 @@ class MealPlannerWidget:GlanceAppWidget() {
             val small=LocalSize.current.width<200.dp
             val large=LocalSize.current.height>=300.dp
             val generation=config.text("generation")
-            val day=state.optInt("day",0).coerceIn(0,6)
+            val day=state.optInt("day",-1)
             val shopping=snapshot?.optJSONObject("shopping")
             val mode=state.optString("view","shopping")
             val pending=state.optInt("pending_count")
@@ -132,8 +139,8 @@ class MealPlannerWidget:GlanceAppWidget() {
                 } else {
                     Row(GlanceModifier.fillMaxWidth()) {
                         Text(snapshot.text("household_name"),modifier=GlanceModifier.defaultWeight(),style=TextStyle(color=text,fontSize=12.sp,fontWeight=FontWeight.Bold),maxLines=1)
-                        Text("Shopping",modifier=GlanceModifier.clickable(view("shopping",day)).padding(horizontal=5.dp),style=TextStyle(color=accent,fontSize=12.sp,fontWeight=if(mode=="shopping") FontWeight.Bold else FontWeight.Normal))
-                        Text("Plan",modifier=GlanceModifier.clickable(view("plan",day)).padding(horizontal=5.dp),style=TextStyle(color=accent,fontSize=12.sp,fontWeight=if(mode=="plan") FontWeight.Bold else FontWeight.Normal))
+                        Text("Shopping",modifier=GlanceModifier.clickable(view("shopping",-1)).padding(horizontal=5.dp),style=TextStyle(color=accent,fontSize=12.sp,fontWeight=if(mode=="shopping") FontWeight.Bold else FontWeight.Normal))
+                        Text("Plan",modifier=GlanceModifier.clickable(view("plan",-1)).padding(horizontal=5.dp),style=TextStyle(color=accent,fontSize=12.sp,fontWeight=if(mode=="plan") FontWeight.Bold else FontWeight.Normal))
                     }
                     if(mode=="plan") {
                         val days=snapshot.optJSONObject("plan")?.optJSONArray("days").objects()
@@ -147,12 +154,14 @@ class MealPlannerWidget:GlanceAppWidget() {
                             } else Row(GlanceModifier.fillMaxWidth().padding(vertical=4.dp)) {
                                 for((index,value) in days.withIndex()) Text(dateLabel(value,"EEEEE d"),modifier=GlanceModifier.defaultWeight().clickable(view("plan",index)),style=TextStyle(color=accent,fontSize=10.sp,fontWeight=if(index==day) FontWeight.Bold else FontWeight.Normal),maxLines=1)
                             }
+                            if(day in days.indices) {
                             val selected=days[day]
                             Text(dateLabel(selected,"EEE, MMM d"),style=TextStyle(color=text,fontSize=12.sp,fontWeight=FontWeight.Bold))
                             val meals=selected.optJSONArray("meals").objects()
                             for(slot in listOf("breakfast","lunch","dinner")) {
                                 Text(slot.replaceFirstChar { it.uppercase() }+": "+meals.filter { it.text("slot")==slot }.joinToString(", ") { it.text("title") }.ifEmpty { "—" },style=TextStyle(color=text,fontSize=11.sp),maxLines=1)
                             }
+                            } else Text("Today’s plan needs an update",style=TextStyle(color=secondary,fontSize=11.sp))
                             Text("Open Plan",modifier=GlanceModifier.clickable(open(true)),style=TextStyle(color=accent,fontSize=11.sp))
                         }
                     } else {
@@ -193,13 +202,42 @@ class MealPlannerWidgetReceiver:GlanceAppWidgetReceiver() {
     override fun onDisabled(context:Context) { super.onDisabled(context);WidgetRefresh.cancel(context) }
 }
 class WidgetRefresh(context:Context,parameters:WorkerParameters):CoroutineWorker(context,parameters) {
-    override suspend fun doWork():Result { return try { WidgetWorker.sync(applicationContext);Result.success() } catch (_:Exception) { Result.retry() } }
+    override suspend fun doWork():Result {
+        MealPlannerWidget.refreshAll(applicationContext)
+        WidgetDayRefresh.schedule(applicationContext)
+        return try { WidgetWorker.sync(applicationContext);Result.success() } catch (_:Exception) { Result.retry() }
+    }
     companion object {
         private const val name="meal-planner-widget-refresh"
         fun schedule(context:Context) {
             val request=PeriodicWorkRequestBuilder<WidgetRefresh>(30,TimeUnit.MINUTES).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(name,ExistingPeriodicWorkPolicy.KEEP,request)
+            WidgetDayRefresh.schedule(context)
         }
-        fun cancel(context:Context) { WorkManager.getInstance(context).cancelUniqueWork(name) }
+        fun cancel(context:Context) { WorkManager.getInstance(context).cancelUniqueWork(name);WorkManager.getInstance(context).cancelUniqueWork(WidgetDayRefresh.name) }
+    }
+}
+
+/** Date rollover is a local display update; it never waits for network access. */
+class WidgetDayRefresh(context:Context,parameters:WorkerParameters):CoroutineWorker(context,parameters) {
+    override suspend fun doWork():Result {
+        MealPlannerWidget.refreshAll(applicationContext);schedule(applicationContext,ExistingWorkPolicy.APPEND_OR_REPLACE);return Result.success()
+    }
+    companion object {
+        const val name="meal-planner-widget-day"
+        fun schedule(context:Context,policy:ExistingWorkPolicy=ExistingWorkPolicy.REPLACE) {
+            val state=runCatching { WidgetStore(context).use { it.presentation() } }.getOrDefault(JSONObject())
+            if(!state.optBoolean("enabled")) return
+            val now=Instant.now();val next=WidgetPlanDay.nextMidnight(state.optJSONObject("snapshot") ?: JSONObject(),now)
+            val request=OneTimeWorkRequestBuilder<WidgetDayRefresh>().setInitialDelay(Duration.between(now,next).toMillis().coerceAtLeast(1000),TimeUnit.MILLISECONDS).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(name,policy,request)
+        }
+    }
+}
+class WidgetDateReceiver:BroadcastReceiver() {
+    override fun onReceive(context:Context,intent:Intent) {
+        if(intent.action !in listOf(Intent.ACTION_DATE_CHANGED,Intent.ACTION_TIME_CHANGED,Intent.ACTION_TIMEZONE_CHANGED)) return
+        val pending=goAsync()
+        CoroutineScope(Dispatchers.IO).launch { try { MealPlannerWidget.refreshAll(context);WidgetDayRefresh.schedule(context) } finally { pending.finish() } }
     }
 }

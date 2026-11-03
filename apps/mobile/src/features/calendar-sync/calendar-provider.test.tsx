@@ -39,7 +39,7 @@ it('keeps the same controller during token-getter renewal while using the newest
 });
 it('still syncs for app foregrounding and relevant meal changes, without responding to other households', async () => {
   await render(<Tree />); const first = mockControllers[0];
-  await act(() => { active('active'); notifyCalendarRefresh('home'); notifyCalendarRefresh('different'); });
+  await act(() => { active('active'); active('inactive'); active('active'); active('background'); active('active'); active('active'); notifyCalendarRefresh('home'); notifyCalendarRefresh('different'); });
   expect(first.requestSync).toHaveBeenCalledTimes(3);
 });
 it('replaces and stops the old controller for a real household/session scope change', async () => {

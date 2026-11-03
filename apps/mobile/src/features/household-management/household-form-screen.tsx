@@ -103,7 +103,7 @@ export function HouseholdFormScreen({ mode }: { mode: 'create' | 'edit' }) {
     try {
       const household = mode === 'create'
         ? (await api.createHousehold(getToken, name.trim(), timeZone)).household
-        : (await api.updateHousehold(getToken, target!.id, { name: name.trim(), time_zone: timeZone })).household;
+        : (await api.updateHousehold(getToken, target!.id, { name: name.trim(), time_zone: timeZone }, target!)).household;
       if (!isCurrent()) return;
       savedHouseholdRef.current = household;
       setSavedHousehold(household);
