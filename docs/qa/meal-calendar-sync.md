@@ -200,3 +200,10 @@ job is removed. Both phones are unavailable at this checkpoint, so this update i
 NOT installed; active phone-release metadata correctly remains on `2622b77`.
 Physical popup geometry, tab navigation during setup, event-trigger behavior and
 overnight home-screen rollover await phone review. No push/merge is performed.
+
+Felipe subsequently makes his phone available and authorizes its update. Signed
+source `be95b2b` is rechecked against the retained JS digest and strict app/extension
+signature, then installed in place and launched successfully on his iPhone.
+Family health passes and private per-phone provenance is updated. Loryn remains
+on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
+popup, navigation/trigger behavior and overnight widget review remain pending.

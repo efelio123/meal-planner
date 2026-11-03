@@ -221,3 +221,10 @@ Signed Release `be95b2b` compiles and passes both iPhone profiles/signatures and
 app/extension date-selection marker verification. The installer is retained on
 the Mac. Both phones are unavailable, so installation and overnight/geometry
 acceptance remain pending; active family phone records are unchanged.
+
+Felipe subsequently makes his phone available and authorizes its update. Signed
+source `be95b2b` is rechecked against the retained JS digest and strict app/extension
+signature, then installed in place and launched successfully on his iPhone.
+Family health passes and private per-phone provenance is updated. Loryn remains
+on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
+popup, navigation/trigger behavior and overnight widget review remain pending.
