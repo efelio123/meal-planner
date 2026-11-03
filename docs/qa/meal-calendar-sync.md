@@ -155,3 +155,19 @@ private artifact provenance and the explicit existing-destination change flow.
 After Felipe confirms unlock, remote launch of the installed calendar repair
 succeeds and the family API remains healthy. Setup and event operations are
 left to his explicit phone review; launch success is not provider acceptance.
+
+## Calendar actions and refresh follow-up — November 3
+
+Source `2622b77` makes page actions visibly outlined buttons, including Cancel,
+Retry, phone settings and Disconnect/change. Meal-time entry uses shared buttons;
+destructive event cleanup still requires explicit confirmation. Calendar controller
+identity now follows the session/household instead of auth getter identity, with
+latest committed credentials and stale-token rejection. Only an explicit pull
+animates refresh; foreground and meal-change reconciliation remain enabled.
+
+Targeted validation: **11 suites / 157 tests**, TypeScript and source ESLint pass.
+Signed physical Release compilation and app/widget verification pass; the update
+is installed in place and launched on Felipe's phone against the family API.
+The API/database are unchanged and health passes. Physical geometry, sustained-
+open behavior and provider acceptance await Felipe's review. The stale Previous
+exports history flag after Remove synced meals remains a separate backend follow-up.

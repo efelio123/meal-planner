@@ -182,3 +182,11 @@ credentials and stale-session rejection, foreground/meal-change sync, absence
 of scheduled refreshes, visible button actions, explicit disconnect confirmation
 and manual-only pull-refresh animation. Signed update and physical review pending.
 
+Follow-up phone delivery: source `2622b77` passes signed physical-device Release
+compilation and app/extension signature, profile, Keychain, scene and family API
+verification. Eleven production files match committed source hashes. The previous
+signed app is preserved; the update installs in place and launches on Felipe's
+iPhone. The completed build job is removed and private artifact/provenance records
+are updated. Family health passes. No API/database/native project changes or
+calendar-event actions are performed by tools; Loryn's update remains deferred.
+Physical button geometry and sustained-open refresh review remain pending.
