@@ -12,8 +12,11 @@ export function CalendarSyncProvider({ children }: PropsWithChildren) {
   const { selectedHousehold, getToken, me, destination } = useHouseholdState();
   const home = selectedHousehold?.id; const actor = me?.user.id;
   const scope = isSignedIn && destination === 'app' && actor && home ? `${userId}:${sessionId}:${actor}:${home}` : null;
+  // Token renewal changes the getter, not the household/session controller.
+  // Commit the latest getter before effects can request calendar work.
   const controller = useMemo(() => scope && actor && home ? new CalendarController(actor, home,
-    getToken, () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive') : null, [scope, actor, home, getToken]);
+    async () => null, () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive') : null, [scope, actor, home]);
+  useLayoutEffect(() => { controller?.updateTokenGetter(getToken); }, [controller, getToken]);
   // Commit cleanup invalidates outgoing work before a new account/household can
   // obtain authority. Start is repeatable for React's development effect replay.
   useLayoutEffect(() => { controller?.start(); return () => controller?.stop(); }, [controller]);

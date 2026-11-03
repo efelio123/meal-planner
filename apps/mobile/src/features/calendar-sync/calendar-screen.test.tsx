@@ -22,11 +22,12 @@ jest.mock('@/hooks/use-household-state', () => ({ useHouseholdState: () => ({ se
 jest.mock('@/hooks/use-theme', () => ({ useTheme: () => { const registry = jest.requireActual('@/constants/theme'); return registry.ThemePalettes[registry.DEFAULT_THEME_ID].light; } }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/features/native-sheets/native-sheet-context', () => ({ useNativeSheetFlow: () => ({ scope: 'fixture', present: jest.fn() }) }));
-jest.mock('@/components/screen', () => ({ Screen: ({ children }: { children: React.ReactNode }) => { const React = jest.requireActual('react'); const { View } = jest.requireActual('react-native'); return React.createElement(View, null, children); } }));
-jest.mock('@/components/themed-controls', () => ({ PrimaryButton: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => {
+jest.mock('@/components/screen', () => ({ Screen: ({ children, ...props }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => Promise<void> }) => { const React = jest.requireActual('react'); const { View } = jest.requireActual('react-native'); return React.createElement(View, { ...props, testID: 'calendar-frame' }, children); } }));
+jest.mock('@/components/themed-controls', () => {
   const React = jest.requireActual('react'); const { Pressable, Text } = jest.requireActual('react-native');
-  return React.createElement(Pressable, { testID: title === 'Transfer calendar management' ? 'calendar-admin' : 'calendar-primary', accessibilityRole: 'button', accessibilityLabel: title, onPress, disabled }, React.createElement(Text, null, title));
-} }));
+  const button = (secondary: boolean) => function MockButton({ title, onPress, disabled, accessibilityLabel }: { title: string; onPress: () => void; disabled?: boolean; accessibilityLabel?: string }) { return React.createElement(Pressable, { testID: secondary ? 'calendar-secondary' : title === 'Transfer calendar management' ? 'calendar-admin' : 'calendar-primary', accessibilityRole: 'button', accessibilityLabel: accessibilityLabel ?? title, onPress, disabled }, React.createElement(Text, null, title)); };
+  return { PrimaryButton: button(false), SecondaryButton: button(true) };
+});
 jest.mock('@/features/catalog/choice-picker', () => ({ ChoicePicker: ({ label, choices, onSelect }: { label: string; choices: { id: string; label: string }[]; onSelect: (id: string) => void }) => {
   const React = jest.requireActual('react'); const { View, Text, Pressable } = jest.requireActual('react-native');
   return React.createElement(View, null, React.createElement(Text, null, label), ...choices.map((choice) => React.createElement(Pressable, { key: choice.id, accessibilityRole: 'button', accessibilityLabel: label + ': ' + choice.label, onPress: () => onSelect(choice.id) }, React.createElement(Text, null, choice.label))));
@@ -86,4 +87,28 @@ it('offers phone settings for a real permission error, not a saved-connection co
   expect(screen.queryByRole('button', { name: 'Open phone settings' })).toBeNull();
   await act(() => publish({ permissionDenied: true, error: 'Full calendar access is needed' }));
   expect(screen.getByRole('button', { name: 'Open phone settings' })).toBeTruthy();
+});
+
+it('uses the shared secondary button for cancel, sync, retry and disconnect actions', async () => {
+  const view = await render(<CalendarSyncScreen />); await prepare();
+  expect(screen.getByRole('button', { name: 'Cancel setup' }).props.testID).toBe('calendar-secondary');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel setup' })); expect(screen.queryByText('Choose a destination')).toBeNull();
+  await act(() => publish({ linkedHere: true, writerHere: true, journal, status: { ...status, enabled: true }, error: 'Connection interrupted' }));
+  for (const title of ['Sync now / Retry', 'Disconnect or change calendar', 'Retry status']) expect(screen.getByRole('button', { name: title }).props.testID).toBe('calendar-secondary');
+  await fireEvent.press(screen.getByRole('button', { name: 'Disconnect or change calendar' }));
+  expect(mockController.disconnect).not.toHaveBeenCalled();
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2];
+  await act(async () => { buttons?.find((button) => button.text === 'Keep calendar events')?.onPress?.(); });
+  expect(mockController.disconnect).toHaveBeenCalledWith(false);
+  await view.unmount();
+});
+it('does not animate pull-to-refresh for automatic work, but does for an explicit pull', async () => {
+  await render(<CalendarSyncScreen />);
+  await act(() => publish({ busy: true })); expect(screen.getByTestId('calendar-frame').props.refreshing).toBe(false);
+  await act(() => publish({ busy: false }));
+  let finish!: () => void;
+  (mockController.syncNow as jest.Mock).mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  await act(() => { void screen.getByTestId('calendar-frame').props.onRefresh(); });
+  expect(screen.getByTestId('calendar-frame').props.refreshing).toBe(true);
+  await act(async () => { finish(); }); expect(screen.getByTestId('calendar-frame').props.refreshing).toBe(false);
 });

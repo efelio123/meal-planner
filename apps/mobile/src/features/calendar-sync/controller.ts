@@ -16,17 +16,25 @@ export class CalendarController {
   private listeners = new Set<() => void>();
   private queued = false;
   private stopped = false;
+  private tokenGeneration = 0;
   private scope: string;
-  constructor(private userId: string, private home: string, private getToken: GetToken,
+  constructor(private userId: string, private home: string, private tokenGetter: GetToken,
     private active: () => boolean, readonly adapter: NativeCalendarAdapter = nativeCalendar,
     private store = calendarStore, private client = api) { this.scope = scopeKey(userId, home); }
+  private getToken = async () => {
+    if (this.stopped) return null;
+    const generation = this.tokenGeneration;
+    const token = await this.tokenGetter();
+    return !this.stopped && generation === this.tokenGeneration ? token : null;
+  };
+  updateTokenGetter(getToken: GetToken) { this.tokenGetter = getToken; }
   get identity() { return this.scope; }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(value: Partial<State>) { this.state = { ...this.state, ...value }; this.listeners.forEach((fn) => fn()); }
   private check(allowInactive = false) { if (this.stopped || (!allowInactive && !this.active())) throw new Error('Calendar sync paused because the active account or household changed.'); }
   start() { this.stopped = false; }
-  stop() { this.stopped = true; }
+  stop() { this.stopped = true; this.tokenGeneration++; }
   private exclusive<T>(action: () => Promise<T>): Promise<T> {
     const promise = (scopeTails.get(this.scope) ?? Promise.resolve()).catch(() => undefined).then(async () => {
       this.check(); this.publish({ busy: true, error: null, permissionDenied: false });

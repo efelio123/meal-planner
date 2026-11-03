@@ -151,3 +151,34 @@ Felipe subsequently confirms the phone is unlocked. The installed repair launche
 successfully through devicectl and family API health passes. Private installation
 and active-release records now reflect launch success. No setup/enable/sync or
 calendar-event action is invoked by tools; physical recovery review is pending.
+
+## Requested action/refresh polish — November 3
+
+Felipe requests visibly button-shaped actions throughout this calendar slice,
+including Disconnect/change, Cancel setup and Retry, and reports periodic page
+refreshing. This is a focused follow-up to the approved repair. Reuse one shared
+outlined SecondaryButton alongside existing PrimaryButton; apply it to calendar
+page actions, time selection and the time-entry sheet's Cancel/Save frame.
+Keep destructive choices inside explicit native confirmations.
+
+There is no interval timer in Calendar sync. The installed Clerk Expo useAuth
+wraps getToken in a fresh function on auth renders. The Calendar provider depends
+on that function identity and recreates its controller, re-running page/status
+loads; Screen also binds the pull-refresh spinner to every busy background task.
+Stabilize only Calendar's token callback by actual session/household scope, always
+calling the latest committed getter and rejecting results after scope changes.
+Keep app-open/meal-change sync. Show pull-refresh animation only for a user's
+pull, preserving drafts and keeping background refresh quiet. Test identity,
+fresh/stale credentials, original sync signals and manual/background UI states.
+No new timer, dependency, backend/schema change or existing-event mutation.
+
+The separate stale Previous exports history flag is confirmed and still pending
+its own reviewed backend follow-up; do not reset live calendar state in this UI
+polish or silently discard recovery coverage.
+
+Follow-up validation: 11 targeted suites / 157 tests pass, plus TypeScript and
+source ESLint. This includes controller stability across auth renders, newest
+credentials and stale-session rejection, foreground/meal-change sync, absence
+of scheduled refreshes, visible button actions, explicit disconnect confirmation
+and manual-only pull-refresh animation. Signed update and physical review pending.
+

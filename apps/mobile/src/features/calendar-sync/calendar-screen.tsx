@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/screen';
-import { PrimaryButton } from '@/components/themed-controls';
+import { PrimaryButton, SecondaryButton } from '@/components/themed-controls';
 import { ThemedText } from '@/components/themed-text';
-import { DisclosureChevron, visualStyles } from '@/components/visual-roles';
+import { visualStyles } from '@/components/visual-roles';
 import { ChoicePicker } from '@/features/catalog/choice-picker';
 import { useNativeSheetFlow } from '@/features/native-sheets/native-sheet-context';
 import { useHouseholdState } from '@/hooks/use-household-state';
@@ -34,6 +34,7 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
   const settings = calendarSettings(draft ?? status ?? defaultCalendarSettings);
   const setSettings = (update: CalendarSettings | ((current: CalendarSettings) => CalendarSettings)) => setDraft((current) => typeof update === 'function' ? update(current ?? calendarSettings(status ?? defaultCalendarSettings)) : update);
   const [preparing, setPreparing] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [setup, setSetup] = useState(false); const [choices, setChoices] = useState<NativeDestination[]>([]);
   const [newDestination, setNewDestination] = useState(false);
   const [chosen, setChosen] = useState('create'); const [source, setSource] = useState('');
@@ -47,7 +48,12 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
   const working = busy || preparing;
   const perform = (action: () => Promise<unknown>) => {
     setLocalError(null); setLocalPermissionDenied(false);
-    void action().catch((e: unknown) => { setLocalError(e instanceof Error ? e.message : 'Please try again.'); setLocalPermissionDenied(e instanceof CalendarPermissionError); if (controller.snapshot().linkedHere) setSetup(false); });
+    return action().catch((e: unknown) => { setLocalError(e instanceof Error ? e.message : 'Please try again.'); setLocalPermissionDenied(e instanceof CalendarPermissionError); if (controller.snapshot().linkedHere) setSetup(false); });
+  };
+  const refreshPage = async () => {
+    setManualRefreshing(true);
+    try { await perform(controller.syncNow); }
+    finally { setManualRefreshing(false); }
   };
   useEffect(() => { void controller.refresh().catch(() => undefined); }, [controller]);
   useEffect(() => {
@@ -86,9 +92,9 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
     ]);
   }
   const card = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
-  const button = (title: string, action: () => void, destructive = false) => <Pressable accessibilityRole="button" disabled={working} onPress={action} style={styles.action}><ThemedText themeColor={destructive ? 'destructive' : 'link'}>{title}</ThemedText></Pressable>;
+  const button = (title: string, action: () => void) => <SecondaryButton title={title} disabled={working} onPress={action} />;
   const editable = status?.is_manager && (choosing || linkedHere);
-  return <Screen layout="tab-stack" contentAlignment="top" onRefresh={controller.syncNow} refreshing={busy}>
+  return <Screen layout="tab-stack" contentAlignment="top" onRefresh={refreshPage} refreshing={manualRefreshing}>
     <View style={styles.content}>
       <ThemedText style={visualStyles.sectionTitle}>Meals in your calendar</ThemedText>
       <ThemedText themeColor="textSecondary">See the plan beside your family’s other events. Use a shared family calendar so everyone can see the meals.</ThemedText>
@@ -117,7 +123,7 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
       </View> : null}
       {editable ? <View style={card}>
         <ThemedText style={styles.title}>Meal times</ThemedText>
-        {(['breakfast_time', 'lunch_time', 'dinner_time'] as const).map((slot, index) => <Pressable key={slot} accessibilityRole="button" accessibilityLabel={`${['Breakfast', 'Lunch', 'Dinner'][index]} time: ${displayMealTime(settings[slot])}`} disabled={working} onPress={() => chooseTime(slot, ['Breakfast', 'Lunch', 'Dinner'][index])} style={styles.timeRow}><ThemedText>{['Breakfast', 'Lunch', 'Dinner'][index]}</ThemedText><View style={styles.value}><ThemedText themeColor="link">{displayMealTime(settings[slot])}</ThemedText><DisclosureChevron /></View></Pressable>)}
+        {(['breakfast_time', 'lunch_time', 'dinner_time'] as const).map((slot, index) => <SecondaryButton key={slot} title={`${['Breakfast', 'Lunch', 'Dinner'][index]}: ${displayMealTime(settings[slot])}`} accessibilityLabel={`${['Breakfast', 'Lunch', 'Dinner'][index]} time: ${displayMealTime(settings[slot])}`} disabled={working} onPress={() => chooseTime(slot, ['Breakfast', 'Lunch', 'Dinner'][index])} />)}
         <ChoicePicker label="Event length" value={`${settings.duration_minutes} minutes`} selectedId={String(settings.duration_minutes)} choices={[15, 30, 60, 90, 120].map((n) => ({ id: String(n), label: `${n} minutes` }))} onSelect={(value) => setSettings((current) => ({ ...current, duration_minutes: Number(value) }))} disabled={working} />
         <ThemedText themeColor="textSecondary">Example: Dinner · Chicken tacos at {displayMealTime(settings.dinner_time)}. Times use the household’s time zone.</ThemedText>
       </View> : null}
@@ -126,7 +132,7 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
         {!status.enabled && !unfinished ? <ThemedText themeColor="textSecondary">Setup is not finished. Continue with {journal?.calendarTitle}, or disconnect to choose another calendar. Your existing calendar is kept.</ThemedText> : null}
         <PrimaryButton title={unfinished ? 'Resume calendar sync' : status.enabled ? 'Save calendar settings' : 'Finish calendar setup'} disabled={working} onPress={() => perform(() => unfinished ? controller.syncNow() : controller.saveSettings(settings).then(() => setDraft(null)))} />
         {!unfinished && status.enabled ? button('Sync now / Retry', () => perform(controller.syncNow)) : null}
-        {button('Disconnect or change calendar', disconnect, true)}
+        {button('Disconnect or change calendar', disconnect)}
       </> : null}
       {busy || preparing ? <ThemedText accessibilityLiveRegion="polite">Working on calendar sync…</ThemedText> : null}
       {error || localError ? <View style={card}><ThemedText accessibilityRole="alert" themeColor="error">{localError ?? error}</ThemedText>{available && status?.is_manager && (permissionDenied || localPermissionDenied) ? button('Open phone settings', () => { void Linking.openSettings(); }) : null}{button('Retry status', () => perform(controller.refresh))}</View> : null}
@@ -140,4 +146,4 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
     </View>
   </Screen>;
 }
-const styles = StyleSheet.create({ content: { gap: 20 }, card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 12 }, title: { fontSize: 19, fontWeight: '600' }, action: { minHeight: 44, justifyContent: 'center' }, timeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, gap: 12 }, value: { flexDirection: 'row', alignItems: 'center', gap: 8 } });
+const styles = StyleSheet.create({ content: { gap: 20 }, card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 12 }, title: { fontSize: 19, fontWeight: '600' } });

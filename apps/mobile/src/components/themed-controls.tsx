@@ -15,4 +15,9 @@ export function PrimaryButton({ title, disabled, onPress, accessibilityLabel }: 
   const theme = useTheme();
   return <Pressable accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: disabled ? theme.disabled : theme.primary, opacity: pressed ? .82 : 1 }]}><Text style={[styles.buttonText, { color: theme.primaryText }]}>{title}</Text></Pressable>;
 }
+/** A visible secondary action; shares the primary button's sizing and theme roles. */
+export function SecondaryButton({ title, disabled, onPress, accessibilityLabel }: { title: string; disabled?: boolean; onPress: () => void; accessibilityLabel?: string }) {
+  const theme = useTheme();
+  return <Pressable accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, opacity: disabled ? .5 : pressed ? .82 : 1 }]}><Text style={[styles.buttonText, { color: disabled ? theme.textSecondary : theme.link }]}>{title}</Text></Pressable>;
+}
 const styles = StyleSheet.create({ input: { borderRadius: 8, borderWidth: 1, fontSize: 16, padding: 12 }, emojiInput: { fontSize: 24, fontWeight: '400', fontFamily: undefined, lineHeight: undefined, includeFontPadding: true, height: 60, textAlignVertical: 'center' }, button: { alignItems: 'center', borderRadius: 8, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }, buttonText: { fontSize: 16, fontWeight: '600' } });

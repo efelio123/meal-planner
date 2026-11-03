@@ -1,7 +1,7 @@
 import { CalendarController } from './controller';
 import { calendarSettings, defaultCalendarSettings } from './settings';
 import { CalendarPermissionError } from './calendar-errors';
-import type { api } from '@/lib/api';
+import type { api, GetToken } from '@/lib/api';
 import type { calendarStore } from './journal-store';
 import type { CalendarJournal, CalendarSettings, CalendarSnapshot, CalendarStatus, NativeCalendarAdapter } from './types';
 jest.mock('expo', () => ({ uuid: { v4: () => '33333333-3333-4333-8333-333333333333' } }));
@@ -115,4 +115,15 @@ it('a lost enable response reconciles an already-enabled connection instead of c
   expect(f.controller.snapshot().status?.enabled).toBe(true);
   await f.controller.syncNow();
   expect(f.adapter.createDestination).toHaveBeenCalledTimes(1); expect(f.client.calendarRegister).toHaveBeenCalledTimes(1); expect(f.client.calendarRun).toHaveBeenCalledTimes(1);
+});
+
+it('uses fresh token getters without restarting and discards a token resolved after stop/restart', async () => {
+  const f = fixture(); await f.controller.refresh();
+  const token = (f.client.calendarStatus as jest.Mock).mock.calls[0][0] as GetToken;
+  f.controller.updateTokenGetter(async () => 'new-token'); expect(await token()).toBe('new-token');
+  let finish!: (value: string) => void;
+  f.controller.updateTokenGetter(() => new Promise<string>((resolve) => { finish = resolve; }));
+  const pending = token(); f.controller.stop(); f.controller.start(); finish('previous-scope-token');
+  expect(await pending).toBeNull();
+  f.controller.updateTokenGetter(async () => 'current-token'); expect(await token()).toBe('current-token');
 });
