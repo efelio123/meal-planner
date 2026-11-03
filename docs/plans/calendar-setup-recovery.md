@@ -1,0 +1,96 @@
+# Calendar setup and partial-connection recovery — November 3, 2026
+
+Status: investigated; proposed repair awaiting Felipe's approval. Branch
+`codex/calendar-setup-recovery` starts from merged main `225b62c` with a clean
+worktree. Felipe confirms keeping the full-access request; do not reduce the
+permission or replace automatic sync with manual export.
+
+## Report and confirmed cause
+
+Felipe selects Create a Meal Planner calendar, chooses Home in Create in account,
+and enables sync. Setup fails. Choosing an existing family calendar then shows
+reconnect warnings and rejects the destination change. Screenshots also show
+duplicate Enable sync actions and identical calendar/account choices.
+
+The account picker is built from writable calendars instead of unique source
+accounts. Home/Work/etc. are calendars in the same iCloud account. The adapter
+already resolves the selected calendar's actual source, but the UI presents
+those representative calendars as if they were separate accounts.
+
+The initial configure payload spreads the complete CalendarStatus object because
+`draft ?? status ?? defaults` returns status at runtime. TypeScript's structural
+typing does not strip extra fields. The API correctly forbids those fields and
+returns 422 after writer registration and native calendar creation/journaling.
+Read-only local model validation reproduces that failure; a settings-only payload
+validates. Keep strict server validation.
+
+Read-only Mac evidence: one successful writer registration, one configure 422,
+sync off, registered writer present, revision 2, no pending run, no successful
+sync, no scan range and zero possibly exported meal IDs. This does not inspect
+or delete phone events. The app may have created its new empty calendar already.
+
+The resulting saved journal/writer is a partial setup. The current connect guard
+rejects even a same-phone retry. The screen renders linked controls alongside
+its still-open setup form, and the generic reconnect copy talks about another
+phone even for this phone. No server guard or saved fence should be bypassed.
+
+## Proposed changes
+
+1. Explicitly project only breakfast_time, lunch_time, dinner_time and
+   duration_minutes from status/drafts; allow-list configuration fields at the
+   API serialization boundary as defense against structural-type extras. Cover
+   initial Enable, later Save and re-enable. No schema/API contract loosening.
+2. Retain real native source IDs and group writable calendar choices by source
+   identity for Create in account. Show each account once (iCloud in this case).
+   With one account, show a simple Create in iCloud summary; show an account
+   picker only when there are multiple eligible sources. Do not group by title
+   alone, which can merge different accounts. Existing-calendar selection still
+   lists calendars, including shared calendars.
+3. Represent setup, partially linked/off, syncing, remote writer, and pending
+   recovery as distinct UI states. Render one primary action for the current
+   flow. Reconcile actual saved/server state after a failed attempt instead of
+   leaving a stale form combined with linked controls. Keep native-header
+   `Screen layout="tab-stack"` ownership and existing shared sheet/picker layout.
+4. On the same phone, resume/retry the existing saved destination without
+   re-registering a second writer or creating another calendar. Permit explicit
+   disconnect/change through the existing Keep events / Remove synced meals
+   choices. Pending or uncertain native work must still recover/settle first;
+   retain source ownership markers, run fencing, journal and credentials.
+   Do not silently switch to the other calendar or clear partial state.
+5. Distinguish same-phone setup recovery from actual phone replacement in copy.
+   Show actionable retry/change controls and reserve Open phone settings for
+   actual permission problems rather than request-validation conflicts.
+
+## Affected areas / limits
+
+Mobile calendar screen, controller, native source projection, API serialization,
+and their supporting tests; existing permission/native-sheet/layout contracts.
+No new library, dependency upgrade, migration, backend permission change,
+provider password, server-force-unlock, or manual live DB reset. Preserve family
+app/widgets and Loryn's deferred update. Existing phone calendars are never deleted.
+If inspection during implementation reveals a necessary backend or recovery
+protocol change, revise this plan before expanding scope.
+
+## Validation and delivery
+
+Complete the repair before one coordinated targeted pass. Add meaningful tests
+for real serialized configure bodies with status-shaped input; initial create
+failure after registration/journaling; safe retry/reopen; same-phone reconnect;
+explicit destination change; preserved pending/uncertain work; source-ID account
+grouping; and one visible primary action per state. Keep existing manager/scope,
+permission, no-duplicate and owned-event cleanup regressions. Run affected mobile
+suites, TypeScript/lint and a native Release build; report device acceptance
+separately. Do not run destructive tests against the Mac family database.
+
+After validation, verify signatures/profiles and family API URL, install the
+phone fix in place, then have Felipe resume the saved calendar or explicitly
+change it. First confirm setup succeeds and avoids duplicate calendars/actions.
+Use a separate test calendar for create/update/delete and repeated-sync checks.
+Preserve the currently saved partial setup until the reviewed recovery flow is
+available; no external calendar mutations during this investigation.
+
+## Open questions
+
+None needed to begin the reviewed repair. Full calendar access remains approved.
+Felipe chooses whether to keep the newly created Meal Planner destination or
+explicitly switch to the existing shared calendar when recovery is available.
