@@ -1,6 +1,6 @@
 # Calendar setup and partial-connection recovery — November 3, 2026
 
-Status: implemented and validated; signed update installed on Felipe's phone. Unlock/open and physical recovery review remain pending. Branch
+Status: implemented and validated; signed update installed and launched on Felipe's phone. Physical calendar recovery/provider review remains pending. Branch
 `codex/calendar-setup-recovery` starts from merged main `225b62c` with a clean
 worktree. Felipe confirms keeping the full-access request; do not reduce the
 permission or replace automatic sync with manual export.
@@ -146,3 +146,8 @@ choice, then setup with the new calendar. Native retry, source-picker geometry
 and actual provider writes/cleanup still require Felipe's phone review. Loryn's
 previously deferred update remains untouched. Changes are committed but not
 pushed/merged as part of this implementation request.
+
+Felipe subsequently confirms the phone is unlocked. The installed repair launches
+successfully through devicectl and family API health passes. Private installation
+and active-release records now reflect launch success. No setup/enable/sync or
+calendar-event action is invoked by tools; physical recovery review is pending.

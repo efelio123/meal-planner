@@ -229,8 +229,8 @@ misleading same-phone reconnect behavior. The approved repair on
 `codex/calendar-setup-recovery` projects settings at the controller/JSON boundary,
 groups creation accounts by native source ID, resumes the saved destination and
 keeps uncertain work fenced. 136 targeted mobile tests, TypeScript and source
-lint pass. The signed phone update is verified and installed in place; unlock/open and
-actual provider/recovery acceptance remain pending. No dependency/API/schema
+lint pass. The signed phone update is verified, installed in place and launched after
+Felipe confirms unlock; actual provider/recovery acceptance remains pending. No dependency/API/schema
 change or manual family-state reset is performed.
 See `docs/plans/calendar-setup-recovery.md`.
 

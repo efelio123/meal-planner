@@ -151,3 +151,7 @@ phone; remote launch is awaiting unlock/open. Saved connection and family API/DB
 are preserved, with no event mutations performed by tools. Physical recovery and
 native event/provider acceptance remain unreported. See the repair plan for
 private artifact provenance and the explicit existing-destination change flow.
+
+After Felipe confirms unlock, remote launch of the installed calendar repair
+succeeds and the family API remains healthy. Setup and event operations are
+left to his explicit phone review; launch success is not provider acceptance.
