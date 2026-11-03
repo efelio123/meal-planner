@@ -1,6 +1,6 @@
 # Calendar setup and partial-connection recovery — November 3, 2026
 
-Status: approved and implemented November 3; targeted validation passed, signed phone update/review pending. Branch
+Status: implemented and validated; signed update installed on Felipe's phone. Unlock/open and physical recovery review remain pending. Branch
 `codex/calendar-setup-recovery` starts from merged main `225b62c` with a clean
 worktree. Felipe confirms keeping the full-access request; do not reduce the
 permission or replace automatic sync with manual export.
@@ -121,3 +121,28 @@ import, and form closure happens in the operation callback. Final checks pass.
 No dependencies, API code, migration or persistent database state changed.
 Signed Release compilation, installation and physical recovery remain pending
 at this source checkpoint; historical full-suite results are not rerun claims.
+
+## Signed phone update
+
+Source `ca3358d3231fd34d7441f1175acbb761bdb733bb` is transferred as an exact mobile-only
+patch to the preserved Mac review workspace. Normalized hashes match all eight
+committed production TypeScript files (Git archive applies CRLF checkout rules).
+The prior signed family app is preserved before replacement; no native project
+regeneration, dependency install, API restart or migration is performed.
+
+Signed physical-device Release build succeeds. App/widget strict signatures,
+certificate/profile coverage, shared Keychain/App Group, embedded family HTTPS
+443 URL (temporary 8443 excluded), scene lifecycle and the new Finish calendar
+setup JS marker pass verification. The app installs **in place** on Felipe's
+phone only. Launch is blocked solely by the phone lock; unlock and open manually
+or resume launch after Felipe confirms availability. The completed build job is
+removed, signed/recovery artifacts are retained privately, and the existing
+calendar journal/authority is preserved. No calendar events are changed by tools.
+
+For the reviewed partial setup, the new screen should offer Finish calendar setup
+for its saved calendar. Choosing the existing shared destination instead requires
+Disconnect or change calendar, an explicit Keep events / Remove synced meals
+choice, then setup with the new calendar. Native retry, source-picker geometry
+and actual provider writes/cleanup still require Felipe's phone review. Loryn's
+previously deferred update remains untouched. Changes are committed but not
+pushed/merged as part of this implementation request.

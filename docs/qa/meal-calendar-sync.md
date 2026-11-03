@@ -143,3 +143,11 @@ The existing saved connection and full-access setting are preserved. Native
 provider events are not modified by these automated checks; signed phone update
 and the user's recovery/retest are next. Original historical validation above
 retains its source boundaries. No backend/schema rollout is required.
+
+Phone repair delivery: `ca3358d` passes signed physical Release compilation and
+app/extension profile/signature/Keychain verification. The embedded JS contains
+the expected repair marker and family API URL. Installed in place on Felipe's
+phone; remote launch is awaiting unlock/open. Saved connection and family API/DB
+are preserved, with no event mutations performed by tools. Physical recovery and
+native event/provider acceptance remain unreported. See the repair plan for
+private artifact provenance and the explicit existing-destination change flow.
