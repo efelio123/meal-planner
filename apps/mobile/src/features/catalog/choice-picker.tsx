@@ -75,8 +75,8 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
   };
 
   return <KeyboardAwareSheet testID="catalog-choice-keyboard-area" style={styles.keyboardArea}>
-    <View accessibilityViewIsModal testID="catalog-choice-sheet" style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
-    <View style={styles.sheetHeading}>
+    <View collapsable={false} accessibilityViewIsModal testID="catalog-choice-sheet" style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
+    <View collapsable={false} testID="catalog-choice-header" style={styles.sheetHeading}>
       <ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>{customMode ? 'Custom unit' : label}</ThemedText>
       <Pressable accessibilityLabel={`Close ${label} choices`} accessibilityRole="button" onPress={close} style={styles.closeButton}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>{customMode ? 'Back' : 'Done'}</ThemedText></Pressable>
     </View>
@@ -100,10 +100,12 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
           {filtered.length === 0 ? <ThemedText themeColor="textSecondary" style={styles.noChoices}>No matching choices.</ThemedText> : null}
         </View>
       </ScrollView>
+      {onCustomSelect || onCreate || onManage ? <View collapsable={false} testID="catalog-choice-footer" style={styles.footer}>
       {onCustomSelect ? <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { backgroundColor: theme.surfaceSelected }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={22} tintColor={theme.link} /><ThemedText themeColor="link">Use custom unit</ThemedText></Pressable> : null}
       {onCreate || onManage ? <View style={[styles.actions, { borderColor: theme.surfaceSelected, backgroundColor: theme.surfaceSelected }]}>
         {onCreate ? <Pressable accessibilityLabel={createActionLabel} accessibilityRole="button" onPress={() => runRouteAction(() => onCreate(search.trim()))} style={styles.action}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={26} tintColor={theme.link} /><ThemedText themeColor="link">{createActionLabel}</ThemedText></Pressable> : null}
         {onManage ? <Pressable accessibilityLabel={manageActionLabel} accessibilityRole="button" onPress={() => runRouteAction(onManage)} style={[styles.action, { borderTopColor: theme.border }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'gearshape', android: 'settings', web: 'settings' }} size={26} tintColor={theme.link} /><ThemedText themeColor="link">{manageActionLabel}</ThemedText></Pressable> : null}
+      </View> : null}
       </View> : null}
     </>}
     </View>
@@ -162,7 +164,7 @@ export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCr
         onManage={onManage}
         onCustomSelect={onCustomSelect}
       />,
-      { detents: sheetDetents ?? (choices.length <= 3 ? [0.38, 0.76] : [0.58, 0.94]), ...(sheetInitialDetentIndex === undefined ? {} : { initialDetent: sheetInitialDetentIndex }) },
+      { direct: true, detents: sheetDetents ?? (choices.length <= 3 ? [0.38, 0.76] : [0.58, 0.94]), ...(sheetInitialDetentIndex === undefined ? {} : { initialDetent: sheetInitialDetentIndex }) },
     );
     router.push({ pathname: sheetRoute ?? '/native-sheet/[sheetId]', params: { sheetId } } as never);
   };
@@ -180,7 +182,7 @@ export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCr
 }
 
 const styles = StyleSheet.create({
-  keyboardArea: { flex: 1 },
+  keyboardArea: { flex: 1, minHeight: 0 },
   field: { gap: 8 },
   compactField: { gap: 0 },
   label: { fontWeight: '600' },
@@ -188,10 +190,11 @@ const styles = StyleSheet.create({
   compactSelect: { minHeight: 76, paddingVertical: 10 },
   selectCopy: { flex: 1, gap: 2 },
   selectedValue: { fontSize: 17 },
-  sheet: { flex: 1, gap: 12, paddingBottom: 12, paddingHorizontal: 22, paddingTop: 12 },
-  sheetHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 },
+  sheet: { flex: 1, minHeight: 0, gap: 12, paddingBottom: 12, paddingHorizontal: 22, paddingTop: 12 },
+  sheetHeading: { flexShrink: 0, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 44 },
   closeButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 50 },
-  choices: { flex: 1, flexShrink: 1 },
+  choices: { flex: 1, flexShrink: 1, minHeight: 0 },
+  footer: { flexShrink: 0, gap: 12 },
   list: { gap: 2, paddingBottom: 8 },
   choiceCard: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   choice: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between', minHeight: 58, paddingHorizontal: 16 },

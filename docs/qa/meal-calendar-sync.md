@@ -207,3 +207,29 @@ signature, then installed in place and launched successfully on his iPhone.
 Family health passes and private per-phone provenance is updated. Loryn remains
 on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
 popup, navigation/trigger behavior and overnight widget review remain pending.
+
+## Apple integration accepted; selector scrolling follow-up — November 3
+
+Felipe reports Calendar sync looks great and considers Apple integration done on
+his installed `be95b2b` build. Record this as user acceptance of the Apple/iCloud
+integration, not Android acceptance or proof of the widget's overnight rollover.
+Historical kept-event cleanup remains a future feature; its existing recovery
+limits and the stale-history-flag follow-up are not silently declared fixed.
+
+The remaining report is a Calendar selector opening at medium height with lower
+choices inaccessible by scrolling. It is the shared Catalog ChoicePicker, already
+using a ScrollView. Apply the accepted native-sheet ownership pattern: render its
+owned layout directly, preserve native root/header/footer Views, and bound every
+flex container/list with minHeight:0 while keeping fixed actions outside results.
+Calendar/account/event-length and related Catalog choices share the repair; keep
+existing detents, search, custom-unit, Create/Manage and scoped Back behavior.
+
+A focused regression verifies a long Calendar list and its final-choice selection,
+the native-frame hierarchy, and related Catalog footer actions; actual routed
+recipe/meal-plan tests cover nested returns. Physical medium/expanded detent,
+keyboard and scroll-settling acceptance remain a device check after delivery.
+
+Picker follow-up final targeted pass: **7 suites / 148 tests pass**, including
+actual Expo Router recipe/meal flows, picker behavior, native-sheet lifecycle and
+keyboard layout. TypeScript and source ESLint pass. No dependency/API/schema or
+calendar/widget sync logic changes. Physical scrolling remains pending delivery.

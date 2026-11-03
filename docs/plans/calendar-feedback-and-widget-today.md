@@ -194,3 +194,12 @@ signature, then installed in place and launched successfully on his iPhone.
 Family health passes and private per-phone provenance is updated. Loryn remains
 on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
 popup, navigation/trigger behavior and overnight widget review remain pending.
+
+## Apple acceptance and picker follow-up
+
+Felipe accepts Apple Calendar integration on the installed `be95b2b` build and
+requests one focused UI repair: long calendar choices must scroll at medium
+height. The shared ChoicePicker retains native sheet detents but now owns its
+frame directly, preserves root/header/footer native Views and bounds its scroll
+body. See Calendar QA for targeted validation and physical scroll acceptance.
+Android acceptance, overnight widget review and historical cleanup stay separate.

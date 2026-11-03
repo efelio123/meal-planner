@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 2, 2026
+Last updated: November 3, 2026
 
 ## Purpose of this document
 
@@ -55,6 +55,17 @@ Current limitations that make the private system unsuitable for public consumers
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
 
 ## Current consumer-app progress (November 1, 2026)
+
+Latest acceptance (November 3): Felipe accepts the Apple/iCloud calendar sync
+integration after testing source `be95b2b` on his iPhone. The remaining reported
+UI defect is the medium-height Calendar selector not scrolling through a long
+list; a focused shared-picker frame repair is in progress on
+`codex/calendar-feedback-widget-today`. Android Calendar acceptance, the widget's
+actual overnight rollover review, previously kept-export cleanup and the stale
+recovery-history flag retain their separate status; Apple acceptance does not
+claim those checks/features are complete. Loryn remains on the earlier `2622b77`
+phone build until her next explicitly requested update. See
+`docs/qa/meal-calendar-sync.md` for the accepted scope and picker follow-up.
 
 Release checkpoint: the accepted family-trial improvements and approved SDK 58
 patches merged through PR #15 as `d36b141`. PR and main Mobile/API CI pass,
