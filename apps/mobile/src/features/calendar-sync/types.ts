@@ -20,7 +20,7 @@ export type NativeEvent = {
   id: string; calendarId: string; title: string; notes: string; startDate: string; endDate: string;
   timeZone?: string | null; allDay?: boolean; hasAlarms?: boolean;
 };
-export type NativeDestination = { id: string; title: string; source: string; local: boolean };
+export type NativeDestination = { id: string; title: string; source: string; sourceId?: string; local: boolean };
 export type Mapping = { eventId?: string; plannedFor: string; fingerprint?: string; start: string; end: string };
 export type CalendarJournal = {
   version: 1; bindingId: string; calendarId: string; calendarTitle: string;

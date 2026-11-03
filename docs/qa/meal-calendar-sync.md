@@ -125,3 +125,21 @@ both installed phone apps were not changed.
 
 Implementation commits: API/migration `50ca88f`; mobile `cd34fce`. Commits are
 local on the feature branch; nothing was pushed, merged or deployed.
+
+## First iPhone setup report and repair — November 3
+
+Felipe confirms full access is acceptable and should stay. He reports repeated
+calendar choices in Create in account, failed initial Enable, duplicated Enable
+actions, and a misleading replacement/reconnect error after choosing a different
+calendar. Read-only family evidence shows registration succeeded, configure
+returned 422, sync remains off, and no run/export/scan/success is recorded.
+The actual client passed runtime status metadata to the strict settings model.
+
+`docs/plans/calendar-setup-recovery.md` is approved and implemented on
+`codex/calendar-setup-recovery`: settings allow-list, source-ID account grouping,
+same-phone partial setup recovery and a single connection action per UI state.
+Final targeted validation passes **136 tests / 9 suites**, types and source lint.
+The existing saved connection and full-access setting are preserved. Native
+provider events are not modified by these automated checks; signed phone update
+and the user's recovery/retest are next. Original historical validation above
+retains its source boundaries. No backend/schema rollout is required.

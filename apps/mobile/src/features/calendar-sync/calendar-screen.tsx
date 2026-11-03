@@ -15,8 +15,10 @@ import type { CalendarController } from './controller';
 import type { CalendarSettings, NativeDestination } from './types';
 import { displayMealTime } from './meal-time';
 import { MealTimeSheet } from './meal-time-sheet';
+import { calendarSettings, defaultCalendarSettings } from './settings';
+import { calendarAccounts } from './calendar-accounts';
+import { CalendarPermissionError } from './calendar-errors';
 
-const defaults: CalendarSettings = { breakfast_time: '08:00', lunch_time: '12:00', dinner_time: '18:00', duration_minutes: 60 };
 function confirm(title: string, message: string, action: string, run: () => void, destructive = false) {
   Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: action, style: destructive ? 'destructive' : 'default', onPress: run }]);
 }
@@ -26,20 +28,27 @@ export function CalendarSyncScreen() {
   return <CalendarSettingsPage key={controller.identity} controller={controller} />;
 }
 function CalendarSettingsPage({ controller }: { controller: CalendarController }) {
-  const { status, journal, linkedHere, busy, error } = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  const { status, journal, linkedHere, writerHere, busy, error, permissionDenied } = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const { selectedHousehold, getToken } = useHouseholdState(); const theme = useTheme();
   const [draft, setDraft] = useState<CalendarSettings | null>(null);
-  const settings: CalendarSettings = draft ?? status ?? defaults;
-  const setSettings = (update: CalendarSettings | ((current: CalendarSettings) => CalendarSettings)) => setDraft((current) => typeof update === 'function' ? update(current ?? status ?? defaults) : update);
+  const settings = calendarSettings(draft ?? status ?? defaultCalendarSettings);
+  const setSettings = (update: CalendarSettings | ((current: CalendarSettings) => CalendarSettings)) => setDraft((current) => typeof update === 'function' ? update(current ?? calendarSettings(status ?? defaultCalendarSettings)) : update);
   const [preparing, setPreparing] = useState(false);
   const [setup, setSetup] = useState(false); const [choices, setChoices] = useState<NativeDestination[]>([]);
   const [newDestination, setNewDestination] = useState(false);
   const [chosen, setChosen] = useState('create'); const [source, setSource] = useState('');
   const [owners, setOwners] = useState<HouseholdMember[]>([]); const [target, setTarget] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localPermissionDenied, setLocalPermissionDenied] = useState(false);
+  const accounts = calendarAccounts(choices);
+  const choosing = setup && !linkedHere;
+  const unfinished = Boolean(status?.run_pending || journal?.runId || journal?.pendingCreate);
   const flow = useNativeSheetFlow(); const router = useRouter(); const available = controller.adapter.available();
   const working = busy || preparing;
-  const perform = (action: () => Promise<unknown>) => { setLocalError(null); void action().catch((e: unknown) => setLocalError(e instanceof Error ? e.message : 'Please try again.')); };
+  const perform = (action: () => Promise<unknown>) => {
+    setLocalError(null); setLocalPermissionDenied(false);
+    void action().catch((e: unknown) => { setLocalError(e instanceof Error ? e.message : 'Please try again.'); setLocalPermissionDenied(e instanceof CalendarPermissionError); if (controller.snapshot().linkedHere) setSetup(false); });
+  };
   useEffect(() => { void controller.refresh().catch(() => undefined); }, [controller]);
   useEffect(() => {
     let live = true;
@@ -53,18 +62,19 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
   }
   async function prepare() {
     setPreparing(true);
-    try { const items = await controller.destinations(); setChoices(items); setSource(items[0]?.id ?? ''); setChosen(journal?.calendarId ?? 'create'); setSetup(true); }
+    try { const items = await controller.destinations(); setChoices(items); setSource(calendarAccounts(items)[0]?.id ?? ''); setChosen(journal?.calendarId ?? 'create'); setSetup(true); }
     finally { setPreparing(false); }
   }
   function enable() {
     const destination = choices.find((item) => item.id === chosen);
     if (chosen !== 'create' && !destination) { setLocalError('Choose a writable calendar.'); return; }
-    if (chosen === 'create' && Platform.OS === 'ios' && !source) { setLocalError('Choose a calendar account to create in, or use an existing calendar.'); return; }
+    if (chosen === 'create' && Platform.OS === 'ios' && !accounts.some((item) => item.id === source)) { setLocalError('Choose a calendar account to create in, or use an existing calendar.'); return; }
+    const replacement = Boolean(status?.writer_linked && !writerHere);
     const recovery = Boolean(status?.writer_linked || status?.recovery_required);
-    confirm(recovery ? 'Reconnect calendar sync?' : 'Enable calendar sync?',
-      `${newDestination ? 'You are starting a separate destination and keeping old calendar copies. Choose a different calendar to avoid duplicates. ' : ''}${recovery ? 'Stop using sync on the previous phone first. Existing matching meal exports in this destination will be recovered; older exports outside the managed dates may need review. ' : ''}Meal Planner will create and maintain meals in ${destination?.title ?? 'a new Meal Planner calendar'} for ${selectedHousehold?.name}. Calendar edits will not change Plan. Only this phone will sync.`,
+    confirm(replacement ? 'Replace the syncing phone?' : recovery ? 'Recover calendar connection?' : 'Enable calendar sync?',
+      `${newDestination ? 'You are starting a separate destination and keeping old calendar copies. Choose a different calendar to avoid duplicates. ' : ''}${replacement ? 'Stop using sync on the previous phone first. ' : ''}${recovery ? 'Existing matching meal exports in this calendar will be recovered. Older exports may need review. ' : ''}Meal Planner will create and maintain meals in ${destination?.title ?? 'a new Meal Planner calendar'} for ${selectedHousehold?.name}. Calendar edits will not change Plan. Only this phone will sync.`,
       'Enable sync', () => perform(async () => {
-        await controller.connect(settings, destination ?? { create: true, title: `Meal Planner — ${selectedHousehold?.name ?? 'Household'}`, sourceId: source, color: theme.primary }, recovery, recovery, newDestination);
+        await controller.connect(settings, destination ?? { create: true, title: `Meal Planner — ${selectedHousehold?.name ?? 'Household'}`, sourceId: accounts.find((item) => item.id === source)?.calendarId, color: theme.primary }, recovery, recovery, newDestination);
         setSetup(false); setDraft(null);
       }));
   }
@@ -77,7 +87,7 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
   }
   const card = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }];
   const button = (title: string, action: () => void, destructive = false) => <Pressable accessibilityRole="button" disabled={working} onPress={action} style={styles.action}><ThemedText themeColor={destructive ? 'destructive' : 'link'}>{title}</ThemedText></Pressable>;
-  const editable = status?.is_manager && (setup || linkedHere);
+  const editable = status?.is_manager && (choosing || linkedHere);
   return <Screen layout="tab-stack" contentAlignment="top" onRefresh={controller.syncNow} refreshing={busy}>
     <View style={styles.content}>
       <ThemedText style={visualStyles.sectionTitle}>Meals in your calendar</ThemedText>
@@ -94,12 +104,15 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
       </View>
       {!available ? <View style={card}><ThemedText>Calendar sync needs an installed Meal Planner build. It is unavailable in Expo Go and on the web. The rest of the app works normally.</ThemedText></View> : null}
       {status && !status.is_manager ? <ThemedText themeColor="textSecondary">{status.manager_name ?? 'The household calendar manager'} controls this connection. You can continue planning meals normally. Their linked phone picks up family changes when it next opens or refreshes Meal Planner.</ThemedText> : null}
-      {status?.is_manager && available && !linkedHere && !setup ? <PrimaryButton title={status.writer_linked ? 'Reconnect on this phone' : 'Set up calendar sync'} disabled={working || status.run_pending} onPress={() => perform(prepare)} /> : null}
-      {setup ? <View style={card}>
+      {status?.is_manager && available && !linkedHere && !choosing ? <PrimaryButton title={writerHere ? 'Continue calendar setup' : status.writer_linked ? 'Reconnect on this phone' : 'Set up calendar sync'} disabled={working || status.run_pending} onPress={() => perform(prepare)} /> : null}
+      {choosing ? <View style={card}>
         <ThemedText style={styles.title}>Choose a destination</ThemedText>
         {status?.recovery_required && !status.writer_linked ? <ChoicePicker label="Previous exports" value={newDestination ? 'Start a separate destination; keep old copies' : 'Recover existing meal exports'} selectedId={newDestination ? 'new' : 'recover'} choices={[{ id: 'recover', label: 'Recover existing meal exports' }, { id: 'new', label: 'Start a separate destination; keep old copies' }]} onSelect={(value) => setNewDestination(value === 'new')} disabled={working} /> : null}
         <ChoicePicker label="Calendar" value={chosen === 'create' ? 'Create a Meal Planner calendar' : choices.find((c) => c.id === chosen)?.title ?? ''} selectedId={chosen} choices={[{ id: 'create', label: 'Create a Meal Planner calendar' }, ...choices.map((c) => ({ id: c.id, label: `${c.title} · ${c.source}${c.local ? ' · On this phone' : ''}` }))]} onSelect={setChosen} disabled={working} />
-        {chosen === 'create' && Platform.OS === 'ios' ? <ChoicePicker label="Create in account" value={choices.find((c) => c.id === source)?.source ?? ''} selectedId={source} choices={choices.map((c) => ({ id: c.id, label: `${c.source} · ${c.title}` }))} onSelect={setSource} disabled={working} /> : null}
+        {chosen === 'create' && Platform.OS === 'ios' ? accounts.length === 1
+          ? <ThemedText themeColor="textSecondary">Create in {accounts[0].label}</ThemedText>
+          : accounts.length > 1 ? <ChoicePicker label="Create in account" value={accounts.find((item) => item.id === source)?.label ?? ''} selectedId={source} choices={accounts.map((item) => ({ id: item.id, label: item.label }))} onSelect={setSource} disabled={working} />
+          : <ThemedText themeColor="error">No writable calendar account is available. Choose an existing calendar or add an account in Calendar.</ThemedText> : null}
         <ThemedText themeColor="textSecondary">{chosen === 'create' && Platform.OS === 'android' ? 'A new calendar is stored only on this Android phone and is not shared. Choose an existing shared calendar for family visibility.' : 'A new calendar is not shared automatically. Existing shared calendars use the sharing already configured with your calendar provider.'}</ThemedText>
       </View> : null}
       {editable ? <View style={card}>
@@ -108,14 +121,15 @@ function CalendarSettingsPage({ controller }: { controller: CalendarController }
         <ChoicePicker label="Event length" value={`${settings.duration_minutes} minutes`} selectedId={String(settings.duration_minutes)} choices={[15, 30, 60, 90, 120].map((n) => ({ id: String(n), label: `${n} minutes` }))} onSelect={(value) => setSettings((current) => ({ ...current, duration_minutes: Number(value) }))} disabled={working} />
         <ThemedText themeColor="textSecondary">Example: Dinner · Chicken tacos at {displayMealTime(settings.dinner_time)}. Times use the household’s time zone.</ThemedText>
       </View> : null}
-      {setup ? <><PrimaryButton title="Enable sync" disabled={working} onPress={enable} />{button('Cancel setup', () => { setSetup(false); setDraft(null); })}</> : null}
-      {status?.is_manager && linkedHere && available ? <>
-        <PrimaryButton title={status.enabled ? 'Save calendar settings' : 'Enable sync'} disabled={working} onPress={() => perform(() => controller.saveSettings(settings).then(() => setDraft(null)))} />
-        {button('Sync now / Retry', () => perform(controller.syncNow))}
+      {choosing ? <><PrimaryButton title="Enable sync" disabled={working} onPress={enable} />{button('Cancel setup', () => { setSetup(false); setDraft(null); })}</> : null}
+      {status?.is_manager && linkedHere && available && !choosing ? <>
+        {!status.enabled && !unfinished ? <ThemedText themeColor="textSecondary">Setup is not finished. Continue with {journal?.calendarTitle}, or disconnect to choose another calendar. Your existing calendar is kept.</ThemedText> : null}
+        <PrimaryButton title={unfinished ? 'Resume calendar sync' : status.enabled ? 'Save calendar settings' : 'Finish calendar setup'} disabled={working} onPress={() => perform(() => unfinished ? controller.syncNow() : controller.saveSettings(settings).then(() => setDraft(null)))} />
+        {!unfinished && status.enabled ? button('Sync now / Retry', () => perform(controller.syncNow)) : null}
         {button('Disconnect or change calendar', disconnect, true)}
       </> : null}
       {busy || preparing ? <ThemedText accessibilityLiveRegion="polite">Working on calendar sync…</ThemedText> : null}
-      {error || localError ? <View style={card}><ThemedText accessibilityRole="alert" themeColor="error">{localError ?? error}</ThemedText>{available && status?.is_manager ? button('Open phone settings', () => { void Linking.openSettings(); }) : null}{button('Retry status', () => perform(controller.refresh))}</View> : null}
+      {error || localError ? <View style={card}><ThemedText accessibilityRole="alert" themeColor="error">{localError ?? error}</ThemedText>{available && status?.is_manager && (permissionDenied || localPermissionDenied) ? button('Open phone settings', () => { void Linking.openSettings(); }) : null}{button('Retry status', () => perform(controller.refresh))}</View> : null}
       <ThemedText themeColor="textSecondary">Sync is one-way, while the linked phone is using Meal Planner. Other family members’ changes appear after this phone next opens or refreshes the app. Meals from the past 7 days through the next 90 days are maintained. Older history stays in the calendar.</ThemedText>
       <ThemedText themeColor="textSecondary">Signing out or losing household access stops updates. Exported calendar copies may remain. No calendar password is needed, and unrelated calendar events are never uploaded.</ThemedText>
       {selectedHousehold?.role === 'owner' && status ? <View style={card}>

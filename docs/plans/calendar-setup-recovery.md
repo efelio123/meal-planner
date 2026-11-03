@@ -1,6 +1,6 @@
 # Calendar setup and partial-connection recovery — November 3, 2026
 
-Status: investigated; proposed repair awaiting Felipe's approval. Branch
+Status: approved and implemented November 3; targeted validation passed, signed phone update/review pending. Branch
 `codex/calendar-setup-recovery` starts from merged main `225b62c` with a clean
 worktree. Felipe confirms keeping the full-access request; do not reduce the
 permission or replace automatic sync with manual export.
@@ -94,3 +94,30 @@ available; no external calendar mutations during this investigation.
 None needed to begin the reviewed repair. Full calendar access remains approved.
 Felipe chooses whether to keep the newly created Meal Planner destination or
 explicitly switch to the existing shared calendar when recovery is available.
+
+## Implementation and validation
+
+The settings-only projection is used for drafts/controller writes and the actual
+API JSON boundary. Native destinations retain source IDs; Create groups by real
+source identity, using a single-account summary or a multi-account picker. The
+existing-calendar picker remains a calendar list. Full access stays unchanged.
+
+Failed operations refresh persisted/server state. Same-phone retry uses the
+saved journal/credential/destination; it does not create/register again. The
+screen shows Finish calendar setup for a linked-but-disabled connection and
+Resume calendar sync for unfinished work, suppressing the stale setup form.
+Actual replacement copy is limited to a different writer. Permission-only
+errors receive phone-settings guidance. Pending create/run state remains fenced
+and cannot be discarded by a settings save or keep-events disconnect.
+
+Final targeted pass: **9 suites / 136 tests passed**, zero failures/skips;
+TypeScript and source ESLint pass. Coverage includes the actual serialized API
+payload, failure after registration/calendar creation, reopen/retry, lost enable
+response, explicit disconnect/change, account grouping and native source mapping,
+permission classification, UI actions and existing router/reconciliation tests.
+The first pass exposed a Jest dynamic-import limitation and a state-effect lint
+violation; a small injectable SDK boundary preserves the production guarded lazy
+import, and form closure happens in the operation callback. Final checks pass.
+No dependencies, API code, migration or persistent database state changed.
+Signed Release compilation, installation and physical recovery remain pending
+at this source checkpoint; historical full-suite results are not rerun claims.

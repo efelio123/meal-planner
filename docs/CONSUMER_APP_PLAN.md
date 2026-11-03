@@ -221,6 +221,18 @@ specific unreported checks. No merge/push/cloud update is performed. See
 The new widget build's free signing expires November 9 at 9:23 PM Arizona time;
 Loryn retains her older build/expiry.
 
+November 3 calendar setup follow-up: Felipe confirms keeping full native Calendar
+access. His first iPhone setup creates/registers a destination but configure is
+rejected with 422 because the client spreads status metadata into settings. He
+also reports duplicate Enable actions, a repeated calendar/account picker and
+misleading same-phone reconnect behavior. The approved repair on
+`codex/calendar-setup-recovery` projects settings at the controller/JSON boundary,
+groups creation accounts by native source ID, resumes the saved destination and
+keeps uncertain work fenced. 136 targeted mobile tests, TypeScript and source
+lint pass. Signed phone update and actual provider/recovery acceptance remain
+pending. No dependency/API/schema change or manual family-state reset is needed.
+See `docs/plans/calendar-setup-recovery.md`.
+
 Batch C scope (October 27): Felipe requests bottom-clipping review across the
 whole app rather than only the original three pages, and a standing rule for
 future pages. The source audit classifies all 64 page-route files and 11 layout

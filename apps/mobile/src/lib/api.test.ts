@@ -425,3 +425,16 @@ it('sends explicit planning dates and both shopping-review endpoints without a l
   expect(String(fetcher.mock.calls[1][0])).toContain('week_start=2026-12-24&week_end=2027-01-06');
   fetcher.mockRestore();
 });
+
+describe('calendar configuration request contract', () => {
+  it.each([true, false])('sends settings and authority only for enabled=%s, even when passed a status object', async (enabled) => {
+    globalThis.fetch = fetchMock; fetchMock.mockReset(); fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    const input = { breakfast_time: '07:30', lunch_time: '12:15', dinner_time: '18:45', duration_minutes: 30, enabled,
+      expected_revision: 4, writer_secret: 'fixture-writer', manager_name: 'Fixture', is_manager: true, revision: 3,
+      writer_id: 'device', writer_linked: true, binding_id: 'binding', run_pending: false, time_zone: 'America/Phoenix' };
+    await api.calendarConfigure(async () => 'fixture-session', 'fixture-household', input);
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/v1\/households\/fixture-household\/calendar-sync$/u); expect(request.method).toBe('PUT');
+    expect(JSON.parse(request.body)).toEqual({ breakfast_time: '07:30', lunch_time: '12:15', dinner_time: '18:45', duration_minutes: 30, enabled, expected_revision: 4, writer_secret: 'fixture-writer' });
+  });
+});

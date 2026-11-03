@@ -1,3 +1,4 @@
+import { calendarSettings } from '@/features/calendar-sync/settings';
 import type { CalendarRunInput, CalendarSettings, CalendarSnapshot, CalendarStatus } from '@/features/calendar-sync/types';
 import { notifyCalendarRefresh } from './calendar-refresh-events';
 import type { HouseholdAccess, MemberPermissions, PermissionAction } from './household-permissions';
@@ -248,7 +249,7 @@ async function request<T>(getToken: GetToken, path: string, init?: RequestInit, 
 
 export const api = {
   calendarStatus: (token: GetToken, home: string) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`),
-  calendarConfigure: (token: GetToken, home: string, settings: CalendarSettings & { enabled: boolean; expected_revision: number; writer_secret?: string }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`, { method: 'PUT', body: JSON.stringify(settings) }),
+  calendarConfigure: (token: GetToken, home: string, settings: CalendarSettings & { enabled: boolean; expected_revision: number; writer_secret?: string }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`, { method: 'PUT', body: JSON.stringify({ ...calendarSettings(settings), enabled: settings.enabled, expected_revision: settings.expected_revision, ...(settings.writer_secret !== undefined ? { writer_secret: settings.writer_secret } : {}) }) }),
   calendarRegister: (token: GetToken, home: string, input: { expected_revision: number; writer_secret: string; writer_id: string; writer_label: string; takeover_confirmed: boolean; new_destination_confirmed?: boolean }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync/writer`, { method: 'POST', body: JSON.stringify(input) }),
   calendarTransfer: (token: GetToken, home: string, membership: string, revision: number) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync/manager`, { method: 'POST', body: JSON.stringify({ membership_id: membership, expected_revision: revision }) }),
   calendarRun: (token: GetToken, home: string, input: CalendarRunInput) => request<CalendarSnapshot>(token, `/v1/households/${home}/meal-plan/calendar-run`, { method: 'POST', body: JSON.stringify(input) }),
