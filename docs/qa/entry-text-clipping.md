@@ -36,3 +36,8 @@ rerun. Auth typography/code flow, identity completion, visual roles and shared
 Screen cases pass, plus TypeScript/source ESLint and final router-file lint.
 No native build, physical review, API/schema/data change or phone installation
 is performed for this checkpoint. Deliver with the planned Shopping follow-up.
+
+Delivery update November 3: included in signed Shopping-search source b25c410,
+installed in place and launched on Felipe's iPhone. Family data/session preserved.
+Physical entry-page review is still pending; no sign-out/reset was performed.
+See `docs/qa/shopping-search-and-add.md` for source/artifact verification.

@@ -43,3 +43,25 @@ keyboard geometry and larger-text/long-list reachability are not proven by tests
   just to exercise the isolated Welcome/sign-in/onboarding checks.
 
 Weekly essentials/reminders remains future inventory item F17, not implemented.
+
+## Signed delivery (November 3)
+
+Source commit `b25c4101441e1fb85f03bf8fae0acefc1ec12212`; exact production overlay
+against Felipe's previous `8f26cad` build includes nine source files: entry-title
+repair plus Shopping search/hook. Prior Calendar/picker/widget manifests and
+new base/production hashes verified before/after overlay. Previous signed app
+preserved. No dependency installation, native regeneration or database change.
+
+Mac Release build succeeded. Strict app/extension signatures, intended-phone
+profiles/certificate coverage, App Group/isolated widget Keychain, Scene lifecycle,
+embedded JS/search markers and family HTTPS 443 origin verified; no temporary
+8443 endpoint. Artifact: family-widgets-20261102-1b3a970/ShoppingSearchPhone.
+Felipe: installed in place and launched successfully. Loryn was not updated and
+remains on her earlier release. Private active-release metadata updated only for
+phone delivery; family API/database unchanged. HTTPS /v1/health returned ok.
+Completed owned build job removed; prior artifacts retained.
+
+Physical acceptance of the above checklist is still pending Felipe's review.
+The new Release also carries the separately validated entry-heading repair;
+first-use/auth physical review remains pending without resetting family state.
+No push or merge performed.

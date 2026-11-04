@@ -1,6 +1,6 @@
 # Shopping search and Add from Catalog
 
-Status: approved by Felipe November 3, 2026; implemented and validated locally.
+Status: approved by Felipe November 3, 2026; implemented, validated and delivered to Felipe; physical review pending.
 Branch: codex/release-polish-auth-shopping, based on accepted automatic-widget
 work. Preserve that committed work and the separate focused entry-title repair.
 Felipe explicitly chooses combined list/Catalog search after re-answering the
