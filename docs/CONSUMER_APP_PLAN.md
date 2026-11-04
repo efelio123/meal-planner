@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 3, 2026
+Last updated: November 4, 2026
 
 ## Purpose of this document
 
@@ -55,6 +55,17 @@ Current limitations that make the private system unsuitable for public consumers
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
 
 ## Current consumer-app progress (November 1, 2026)
+
+November 4 Android family extension: Felipe requests the current app/widgets on
+his father's Galaxy S26 (Android 17). The first signed consumer release installs
+but exposes R8-stripped WorkManager/Glance constructors. A focused Android-only
+consumer-rule fix is committed on `codex/android-widget-release-compatibility`;
+the corrected signed APK builds and passes static verification. Felipe confirms
+private API browser health after correcting the phone's Tailscale network. He
+then disconnects the phone and defers physical completion. The corrected APK is
+ready but not installed/phone-tested; the initial crashing APK needs replacement.
+See `docs/qa/android-family-widget-install.md`. No API/database/iPhone changes.
+
 
 November 3 release notes: Felipe accepts automatic widget availability. Before
 release he reports clipped welcome/login headings, chooses combined Shopping-list
