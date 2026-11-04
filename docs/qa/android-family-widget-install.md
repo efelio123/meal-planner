@@ -78,3 +78,27 @@ larger text, overnight date behavior and cross-phone/offline cases remain unrun.
 
 No new JavaScript/database/native instrumentation suite is run for these narrow
 release keep rules. Earlier suites remain historical. No push/merge performed.
+
+
+## Corrected cable installation - November 4
+
+Felipe returns with the phone, initially considers wireless delivery, then
+explicitly requests cable installation. Drive discovery reads only; no upload,
+replacement, sharing change or invitation is sent. After Felipe restores USB
+debugging/authorization, the exact checksum-verified 46ed260 APK installs in place
+on the same S26 with adb install -r. No uninstall or app-data reset.
+
+Corrected app launch succeeds (warm start 282ms); its process remains alive and
+an app-scoped UI read confirms Welcome back, email entry and Send code. This
+verifies the WorkManager startup crash is resolved on this physical device.
+The father handles his own authentication/household join. Widget placement and
+actual taps are still awaiting that step; do not infer widget acceptance from
+successful app launch. Final safety reminder: disable USB debugging and restore
+Samsung Auto Blocker after finishing the cable setup.
+
+
+Felipe confirms the corrected app is installed and calls this a good stopping
+point. He will walk through authentication and adding his father to the family;
+widget placement, interactions and broader Android acceptance resume later.
+Do not reopen sign-in, create invitations or continue device operations until
+he requests the next step.
