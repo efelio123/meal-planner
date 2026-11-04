@@ -359,7 +359,7 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Add ingredient' }));
     await fireEvent.press(await screen.findByText('Milk'));
     expect(await screen.findByRole('button', { name: `Unit: ${label ?? 'No unit'}` })).toBeTruthy();
-    expect(screen.getByLabelText('Ingredient amount').props.keyboardType).toBe('default');
+    expect(screen.getByLabelText('Ingredient amount').props.keyboardType).toBe('decimal-pad');
     await fireEvent.changeText(screen.getByLabelText('Ingredient amount'), '1/0');
     expect(screen.getByRole('button', { name: 'Add ingredient' }).props.accessibilityState?.disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Add' }).props.accessibilityState?.disabled).toBe(true);
