@@ -54,7 +54,21 @@ Current limitations that make the private system unsuitable for public consumers
 
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
 
-## Current consumer-app progress (November 1, 2026)
+## Current consumer-app progress (November 4, 2026)
+
+Next planned v1 slice: account deletion before release-candidate packaging.
+Felipe requests planning only; `docs/plans/account-deletion.md` is proposed for
+review. Confirmed choices: a sole owner chooses the next owner while deleting
+when other members remain, and deletion is also available through the existing
+website. Felipe also chooses optional explicit content handoff; contributions
+are removed by default. Proposed scope covers personal/Clerk deletion, dependency
+repair, safe retries, device authority cleanup and retention/restore. Apple’s
+shared-content deletion guidance requires field-level inventory and review of the
+handoff semantics before implementation/public-readiness claims.
+No code, schema, provider settings, website publication or family data changes.
+The existing static website remains untracked in the separate showcase worktree;
+its source must be preserved and integrated deliberately before implementation.
+
 
 November 4 recipe/Catalog review follow-up: Felipe directly authorizes local
 implementation of shared Catalog detail/edit access from ingredient sheets,
