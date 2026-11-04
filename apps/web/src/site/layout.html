@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#E2C4A6">
+  <meta name="description" content="{{description}}">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <title>{{title}}</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/site.css">
+  {{scripts}}
+</head>
+<body>
+<div id="mp-product-site">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="mp-nav mp-width">
+    <a class="mp-brand" href="/" aria-label="Meal Planner home"><i data-lucide="utensils" aria-hidden="true"></i>meal planner</a>
+    <nav aria-label="Main navigation">
+      <a href="/features/" {{featuresCurrent}}>Features</a>
+      <a href="/story/" {{storyCurrent}}>Our story</a>
+      <a href="/demo/" class="mp-button" {{demoCurrent}}>Try the demo <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    </nav>
+  </header>
+  <main id="main" class="mp-main">{{content}}</main>
+  <footer class="mp-footer mp-width">
+    <a class="mp-brand" href="/">meal planner</a>
+    <p>Less time sorting out dinner.<br>More time together.</p>
+    <nav aria-label="Footer"><a href="/features/">Features</a><a href="/story/">Our story</a><a href="/faq/">Questions?</a></nav>
+    <small>Currently in private testing. The demo uses fictional data stored only in your browser.</small>
+  </footer>
+</div>
+</body>
+</html>
