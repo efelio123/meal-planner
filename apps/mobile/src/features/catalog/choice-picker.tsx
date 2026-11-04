@@ -74,7 +74,7 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
     if (action && canLeave()) action();
   };
 
-  return <KeyboardAwareSheet testID="catalog-choice-keyboard-area" style={styles.keyboardArea}>
+  return <KeyboardAwareSheet bottomAnchored={Boolean(onCustomSelect)} testID="catalog-choice-keyboard-area" style={styles.keyboardArea}>
     <View collapsable={false} accessibilityViewIsModal testID="catalog-choice-sheet" style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
     <View collapsable={false} testID="catalog-choice-header" style={styles.sheetHeading}>
       <ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>{customMode ? 'Custom unit' : label}</ThemedText>

@@ -42,7 +42,7 @@ new main merge, CI run, phone update or broad Android acceptance.
 | B05 | Recipe ingredient creation: Create/Manage Store and Shopping Unit open visibly and return to the correct draft; edit names prefill. | ✅ | ☐ |
 | B06 | New recipe ingredients use the saved Catalog recipe unit without overwriting existing overrides. | ✅ | ☐ |
 | B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Numeric-keypad trial rejected; original regular keyboard restored locally. | ✅ Regular keyboard restored | ☐ |
-| B08 | Reopened November 4: while searching units, keyboard covers Use custom unit. Follow-up puts the plain matching action in a fixed footer above the keyboard; confirmation also has a fixed footer. | ◐ Repair ready for phone review | ☐ |
+| B08 | Reopened November 4: both custom-unit actions were covered. Modal-coordinate correction now clears search and custom-entry footers; Felipe confirms both visible on iPhone. | ✅ Fixed and accepted | ✅ |
 | B09 | Create Food item stays pinned/reachable below long ingredient search results. | ✅ | ☐ |
 | B10 | Pull-to-refresh Recipes shows additions from another household member; preserves search/view. | ✅ | ☐ |
 | B11 | Catalog Edit opened blank: Felipe explicitly marks resolved on November 4 after retesting existing values. No speculative loading repair was made. | ✅ Resolved by retest | ✅ |

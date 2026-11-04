@@ -5,8 +5,9 @@ Current review index (November 4, 2026): see
 fixes and the new unchecked user-review column. That index reconciles the two
 family-trial rounds and supersedes stale current-status statements below while
 preserving the historical implementation/validation record. All confirmed
-original bugs were implemented; B08 is reopened November 4 and its local repair
-awaits phone review. B11 is closed by Felipe’s explicit retest. See
+original bugs were implemented; B08 was reopened November 4 and is now accepted
+after the modal-coordinate repair (both custom-unit actions visible). B11 is
+closed by Felipe’s explicit retest. See
 `recipe-catalog-review-fixes.md` for the current directly authorized review batch. F01-F11 and F13-F15 are
 implemented. Apple Calendar/widgets are accepted; Android code is implemented,
 with Samsung sign-in/family/widget setup and calendar device acceptance pending.

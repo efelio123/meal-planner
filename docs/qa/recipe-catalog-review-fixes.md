@@ -76,3 +76,22 @@ The existing Router warning about recipe-create inheriting modal presentation
 is still emitted in the Plan test; route behavior passes and no presentation
 option was changed by this follow-up. Physical keyboard geometry remains unrun
 by the agent. No API/PostgreSQL or native build validation was run.
+
+
+## B08 modal-coordinate repair and phone acceptance
+
+The previous footer relocation did not fix clearance on the phone: both unit
+search and custom-name confirmation remained covered. The installed Fabric /
+react-native-screens native-modal measurement omits the UIKit origin; comparing
+that y directly with the keyboard's window y undercounts overlap. The unit flow
+now opts into compact-iPhone bottom-anchored measurement using current window
+height and measured sheet height, and rechecks keyboardDidChangeFrame. Styles,
+native detents, drafts and Android-resize/default measurement remain unchanged.
+No arbitrary keyboard padding or extra keyboard owner was added.
+
+Felipe reopens the picker and custom entry on his iPhone November 4 and confirms:
+“Both are visible.” B08 is accepted for both custom-unit actions in the current
+appearance. Android/iPad geometry is not physically verified in this repair.
+Targeted measurement/choice tests include modal-local origin, detent changes,
+prediction-bar changes, an already-open keyboard and Android resize. Automated
+results: 2 suites / 27 tests pass; TypeScript and changed-source lint pass.

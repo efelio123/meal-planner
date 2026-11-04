@@ -81,3 +81,21 @@ late-result protection. Other edit fields keep explicit Save changes. Targeted
 Plan Router, choice-sheet, recipe keyboard, category, keyboard-layout tests,
 TypeScript and changed-source lint follow the complete edits. Physical keyboard
 geometry remains Felipe's review. No API/schema/native deployment.
+
+
+## B08 repeated phone failure: modal coordinate correction
+
+Both footer actions are still covered. Inspecting the installed RN 0.88 Fabric
+measurement and react-native-screens 4.30 iOS implementation shows measurements
+can omit the native modal origin (RNSScreen's native-modal content offset is 0).
+The keyboard event uses window coordinates. The unit/custom-entry sheet is a
+bottom-aligned compact-iOS form sheet, so opt this flow into an explicit bottom-
+anchored measurement mode: derive its screen origin from current window height
+and measured sheet height, then intersect with keyboardTop. Retain existing
+measurement for Android (including adjustResize), iPad, web, tab pages and other
+callers. Recheck after iOS keyboardDidChangeFrame as well as before animation.
+Both unit-search and custom-entry modes share this same owner; no extra padding,
+new library, second avoidance layer, native rebuild or style change. Add tests
+with modal-local y=0, native detent changes, prediction-bar frame changes, keyboard
+already open and Android already resized. Device inspector lists the phone but
+runtime responses are unavailable, so do not claim live geometry verification.
