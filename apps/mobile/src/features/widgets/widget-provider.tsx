@@ -1,6 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@clerk/expo';
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
 import { apiOrigin } from '@/auth-config';
 import { DEFAULT_THEME_ID, ThemePalettes } from '@/constants/theme';
@@ -15,7 +14,7 @@ import { nativeWidgets, unavailableWidgets, widgetScopeKey, widgetSessionKey } f
 
 const Context = createContext<WidgetController | null>(null);
 const bridge = nativeWidgets();
-const empty = { enabled: false, busy: false, hydrated: true, error: null, native: unavailableWidgets };
+const empty = { busy: false, error: null, native: unavailableWidgets };
 const noopSubscribe = () => () => {};
 const emptySnapshot = () => empty;
 export function useWidgets() {
@@ -39,23 +38,34 @@ export function WidgetSessionFence() {
   return null;
 }
 export function WidgetSyncProvider({ children }: PropsWithChildren) {
-  const { userId, sessionId, isSignedIn } = useAuth();
+  const { userId, sessionId, isSignedIn, isLoaded } = useAuth();
   const { selectedHousehold, getToken, me, destination } = useHouseholdState();
   const { items } = useShoppingList();
   const appearance = useContext(AppearanceContext);
   const { weekday } = usePlanningWeekday(userId);
   const home = selectedHousehold?.id;
   const actor = me?.user.id;
-  const scope = isSignedIn && userId && sessionId && home && actor && destination === 'app'
+  const scope = isLoaded && isSignedIn && userId && sessionId && home && actor && destination === 'app'
     ? widgetScopeKey(widgetSessionKey(apiOrigin, userId, sessionId), actor, home) : null;
   const theme = ThemePalettes[appearance?.themeId ?? DEFAULT_THEME_ID];
-  const controller = useMemo(() => scope && userId && apiOrigin.startsWith('https://') ? new WidgetController(userId, scope, bridge, AsyncStorage, getToken) : null, [scope, userId, getToken]);
+  const controller = useMemo(() => scope && apiOrigin.startsWith('https://') ? new WidgetController(scope, bridge, async () => null) : null, [scope]);
+  useLayoutEffect(() => { controller?.updateTokenGetter(getToken); }, [controller, getToken]);
   useLayoutEffect(() => { controller?.updateSettings({ scope: scope ?? '', api_origin: apiOrigin, user_id: actor ?? '', household_id: home ?? '', week_start: weekday, theme }); }, [controller, scope, actor, home, weekday, theme]);
   useLayoutEffect(() => { controller?.start(); return () => controller?.stop(); }, [controller]);
-  useEffect(() => { void controller?.request(); }, [controller, items, theme, weekday]);
+  const observedItems = useRef<{ controller: WidgetController | null; items: unknown } | null>(null);
+  useEffect(() => {
+    const previous = observedItems.current; observedItems.current = { controller, items };
+    // start() owns the initial request. Subsequent Shopping publications refresh
+    // the same controller; theme/week-start changes are handled by updateSettings.
+    if (previous && previous.controller === controller && previous.items !== items) void controller?.request();
+  }, [controller, items]);
   useEffect(() => {
     if (!controller) return;
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') void controller.request(); });
+    let backgrounded = AppState.currentState === 'background';
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') backgrounded = true;
+      if (state === 'active' && backgrounded) { backgrounded = false; void controller.request(); }
+    });
     const unsubscribe = subscribeCalendarRefresh(id => { if (id === home) void controller.request(); });
     const unsubscribeAccess = onHouseholdAccessRefresh(id => { if (id === home) void controller.request(); });
     return () => { subscription.remove(); unsubscribe(); unsubscribeAccess(); };

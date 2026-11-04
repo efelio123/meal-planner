@@ -1,6 +1,6 @@
 # Widgets available by default
 
-Status: proposed November 3, 2026; awaiting Felipe review before implementation.
+Status: approved November 3, 2026; implemented on codex/widgets-default-availability.
 Branch: codex/widgets-default-availability, based on the committed calendar/picker
 repairs at cab8b1e. Preserve that accepted work; no merge/main exception implied.
 
@@ -88,5 +88,38 @@ as a shortcut to simulate first use. No push/merge implied.
 ## Review
 
 No unresolved product question: automatic availability, no app-level off switch,
-Profile refresh/status retained, manual OS placement. Await Felipe's explicit
-approval of this plan before implementation under the repository agreement.
+Profile refresh/status retained, manual OS placement. Felipe explicitly approved
+the plan and direct implementation November 3.
+
+## Implementation and validation
+
+The per-user opt-in storage/state and setEnabled method are removed. Startup
+activates the authenticated household scope and schedules one guarded automatic
+request; old true/false/missing preference keys are ignored rather than migrated
+or cleared. Normal native connect uses force=false, preserving its existing
+native generation, cached snapshot and pending outbox. Protected reconnect still
+requires the Profile action/confirmation; no automatic force reset is introduced.
+
+The provider keeps the controller stable across auth getter renewal, commits the
+latest getter before requests and ignores stale epoch results. Settings changes
+and actual subsequent Shopping publications refresh without duplicating startup.
+Existing session/household/access fences remain; foreground events require a real
+background-to-active transition. Unsupported/Expo Go/local-HTTP environments keep
+the existing unavailable-native fallback and do not register.
+
+Profile keeps the tab-stack Screen layout, Refresh/status/pending information,
+recovery and explicit Android Add action / iOS Home Screen instructions. There is
+no Enable or Turn off action and no automatic Home Screen placement.
+
+Validation: **162 tests across 8 targeted suites pass**, plus TypeScript and source
+ESLint. Seven suites/157 tests passed initially; the new page suite first failed
+Jest's out-of-scope mock restriction. Its corrected factory passes all 5 cases,
+and final targeted lint passes. Coverage includes legacy flags, automatic first
+use without Profile, one initial request, pending preservation, first-use failure/
+retry, newest token and stale-scope rejection, no auth/household/native support,
+settings/Shopping changes, reconnect confirmation and explicit Android placement,
+plus actual Expo Router recipe/meal and member/theme regressions.
+Native widget code, dependencies, API/schema and family DB are unchanged. Prior
+native store/platform tests remain historical, not rerun claims for this JS-only
+slice. Signed build/profile/origin checks and physical automatic-widget/page
+review remain delivery gates; no family binding is reset to fake first use.

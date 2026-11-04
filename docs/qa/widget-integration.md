@@ -228,3 +228,20 @@ signature, then installed in place and launched successfully on his iPhone.
 Family health passes and private per-phone provenance is updated. Loryn remains
 on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
 popup, navigation/trigger behavior and overnight widget review remain pending.
+
+## Automatic availability — November 3
+
+Approved plan: `docs/plans/widgets-default-availability.md`. Widgets prepare
+without Profile setup for the signed-in authorized household on supported HTTPS
+native builds. Ignore retired opt-in preferences; do not reset bindings/outboxes.
+Profile retains Refresh/status, pending work, protected reconnect and explicit OS
+placement. No Enable/Turn off controls remain. Token renewal retains controller
+identity and ordinary startup does not duplicate a registration request.
+
+162 targeted tests across 8 suites pass (7/157 initially plus the corrected new
+page suite's 5), TypeScript and source ESLint pass. The first page test mock factory
+needed a Jest-compatible local require; no product change was needed for that
+failure. No native-code, entitlement, dependency, API/schema or DB changes. Previous
+native tests are historical. Physical first-use/normal refresh, page layout and
+OS placement review still need the signed update. No real household widget state
+is reset during validation; first-use/legacy preference cases use isolated mocks.

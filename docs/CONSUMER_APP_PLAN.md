@@ -56,12 +56,13 @@ The Mac Mini deployment should remain the functioning family dashboard and a dev
 
 ## Current consumer-app progress (November 1, 2026)
 
-November 3 widget-default request (plan awaiting review): Felipe wants widgets
+November 3 widget-default request (approved and implemented locally): Felipe wants widgets
 available automatically, without enabling them in Profile. Keep the Widgets page
 for Refresh/status and necessary recovery; OS Home Screen placement stays manual.
 Existing old enabled preferences must not gate availability or erase pending
 checkoffs. See `docs/plans/widgets-default-availability.md`. This supersedes the
-original app-level opt-in decision once implemented; no implementation is claimed.
+original app-level opt-in decision. 162 targeted tests, TypeScript and source lint
+pass; signed delivery/physical review are recorded in widget QA.
 
 Latest acceptance (November 3): Felipe accepts the Apple/iCloud calendar sync
 integration after testing source `be95b2b` on his iPhone. The remaining reported
