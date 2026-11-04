@@ -1,5 +1,19 @@
 # Family-trial improvements: inventory and release plan
 
+Current review index (November 4, 2026): see
+`../qa/family-trial-review-checklist.md` for all original B/F items, later reported
+fixes and the new unchecked user-review column. That index reconciles the two
+family-trial rounds and supersedes stale current-status statements below while
+preserving the historical implementation/validation record. All confirmed
+original bugs are implemented; B11 remains on watch. F01-F11 and F13-F15 are
+implemented. Apple Calendar/widgets are accepted; Android code is implemented,
+with Samsung sign-in/family/widget setup and calendar device acceptance pending.
+F17 weekly essentials, sectioned directions and historical kept-calendar cleanup
+remain future work; the stale exports-history flag remains a known follow-up.
+Recent UI refinements are on Felipe's latest build; Loryn still needs the newer
+follow-ups. No item in the new audit is marked user-retested yet.
+
+
 Current checkpoint — November 1, 2026: the original confirmed bug fixes and
 F01-F08, F11 and F13 are shipped in the accepted release on both iPhones. See
 `family-trial-release.md` for final validation, backup/migration and native-build
