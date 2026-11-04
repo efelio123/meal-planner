@@ -4,7 +4,7 @@ import ShoppingListScreen from '@/features/shopping-list/shopping-list-screen';
 import * as shoppingListHook from '@/features/shopping-list/use-shopping-list';
 import { useHouseholdState } from '@/hooks/use-household-state';
 import { Alert, Keyboard } from 'react-native';
-import type { ShoppingListItem } from '@/lib/api';
+import { api, type CatalogItem, type ShoppingListItem } from '@/lib/api';
 
 const mockPush = jest.fn();
 const mockPresent = jest.fn(() => 'shopping-sheet-1');
@@ -34,7 +34,7 @@ jest.mock('@/features/catalog/choice-picker', () => {
     ); },
   };
 });
-jest.mock('@/lib/api', () => ({ api: { catalogItem: jest.fn() } }));
+jest.mock('@/lib/api', () => ({ api: { catalogItem: jest.fn(), catalogItems: jest.fn() } }));
 jest.mock('@/features/shopping-list/use-shopping-list', () => ({ useShoppingList: jest.fn() }));
 jest.mock('@/hooks/use-theme', () => ({ useThemeMode: () => 'light', useTheme: () => ({ activity: '#000', border: '#ccc', disabled: '#999', error: '#b00', elevatedSurface: '#fff', link: '#05a', primary: '#05a', primaryText: '#fff', screen: '#fff', surface: '#fff', surfaceSelected: '#eee', textSecondary: '#555' }) }));
 jest.mock('@/components/swipe-to-delete-row', () => {
@@ -58,6 +58,19 @@ function item(id: string, name: string, checked = false): ShoppingListItem {
   return { id, name, is_checked: checked, checked_at: checked ? '2026-10-01T12:00:00Z' : null, checked_by_user_id: checked ? 'user-1' : null, created_by_user_id: 'user-1', created_at: '2026-10-01T11:00:00Z', catalog_item_id: `catalog-${id}`, catalog_item_type: 'food', store_id: null, store_name: null, amount: null, unit_label: null, category_name: null, catalog_item_archived: false };
 }
 
+function catalogItem(id: string, name: string, overrides: Partial<CatalogItem> = {}): CatalogItem {
+  return { id, name, household_id: 'household-1', item_type: 'food', category_id: null, category_name: null,
+    shopping_unit_code: null, shopping_unit_label: null, shopping_unit_source: null, custom_shopping_unit_id: null,
+    preferred_store_id: null, preferred_store_name: null, recipe_measurement_dimension: null,
+    recipe_measurement_unit_code: null, recipe_measurement_unit_label: null, created_at: '', updated_at: '', ...overrides };
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
 function trackKeyboardSubscriptions() {
   const removals: jest.Mock[] = [];
   jest.spyOn(Keyboard, 'addListener').mockImplementation(() => {
@@ -72,8 +85,9 @@ describe('Shopping list screen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockChoiceSelect.clear();
+    jest.mocked(api.catalogItems).mockReset().mockResolvedValue({ items: [] });
     mockScopeValue = '["user-1","session-1","household-1"]';
-    mockedHouseholdState.mockReturnValue({ selectedHousehold: { id: 'household-1', name: 'Home', time_zone: 'UTC', role: 'member', permissions: [...permissionActions] } } as unknown as ReturnType<typeof useHouseholdState>);
+    mockedHouseholdState.mockReturnValue({ getToken: async () => 'test-token', selectedHousehold: { id: 'household-1', name: 'Home', time_zone: 'UTC', role: 'member', permissions: [...permissionActions] } } as unknown as ReturnType<typeof useHouseholdState>);
     mockedShoppingList.mockReturnValue({
       add: jest.fn(), addOrReadd: jest.fn().mockResolvedValue('added'), clear: jest.fn().mockResolvedValue(0), clearPurchased: jest.fn().mockResolvedValue(1), clearing: null, error: null, householdId: 'household-1', items: [item('milk', 'Milk'), item('bread', 'Bread', true)],
       loading: false, pendingItemIds: new Set(), refresh: mockRefresh, refreshOnFocus: jest.fn(), remove: jest.fn(), toggle: jest.fn().mockResolvedValue(undefined), update: jest.fn(),
@@ -82,9 +96,152 @@ describe('Shopping list screen', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+
+  it('loads Catalog lazily once, filters locally and excludes needed/purchased IDs from Add', async () => {
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('catalog-milk', 'Milk'), catalogItem('catalog-bread', 'Bread'), catalogItem('oat', 'Oat milk'), catalogItem('soap', 'Soap', { item_type: 'household', category_name: 'Cleaning' })] });
+    await render(<ShoppingListScreen />);
+    expect(api.catalogItems).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('shopping-catalog-search-results')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '  MIL  ');
+    expect(await screen.findByRole('button', { name: 'Add Oat milk from Catalog' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add Milk from Catalog' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'bread');
+    expect(screen.getByRole('button', { name: 'Add Bread again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add Bread from Catalog' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'soap');
+    expect(screen.getByText('Household · Cleaning')).toBeTruthy();
+    expect(api.catalogItems).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.queryByTestId('shopping-catalog-search-results')).toBeNull();
+  });
+
+  it('allows independent pending adds, locks repeated taps, retains keyboard/query and moves canonical successes to Shopping', async () => {
+    const oat = deferred<'added'>(); const almond = deferred<'added'>();
+    const add = jest.fn((id: string) => id === 'oat' ? oat.promise : almond.promise);
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), addOrReadd: add });
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('oat', 'Oat milk'), catalogItem('almond', 'Almond milk')] });
+    const view = await render(<ShoppingListScreen />);
+    const input = screen.getByLabelText('Search or add an item');
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, 'milk');
+    await screen.findByRole('button', { name: 'Add Oat milk from Catalog' });
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oat milk from Catalog' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oat milk from Catalog' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Almond milk from Catalog' }));
+    expect(add.mock.calls).toEqual([['oat'], ['almond']]);
+    expect(screen.getByRole('button', { name: 'Clear entire list' }).props.accessibilityState.disabled).toBe(true);
+    expect(dismiss).not.toHaveBeenCalled();
+    await act(async () => { oat.resolve('added'); almond.resolve('added'); });
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [...mockedShoppingList().items, { ...item('oat-row', 'Oat milk'), catalog_item_id: 'oat' }, { ...item('almond-row', 'Almond milk'), catalog_item_id: 'almond' }] });
+    await view.rerender(<ShoppingListScreen />);
+    expect(screen.getByRole('button', { name: 'Edit Oat milk' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add Oat milk from Catalog' })).toBeNull();
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
+    expect(screen.getByText('Almond milk added to Shopping.')).toBeTruthy();
+  });
+
+  it('keeps list checkoffs available while Catalog fails, and retries Catalog independently', async () => {
+    jest.mocked(api.catalogItems).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ items: [catalogItem('oat', 'Oat milk')] });
+    await render(<ShoppingListScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
+    await screen.findByRole('button', { name: 'Retry Catalog search' });
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Mark Milk purchased' }));
+    expect(mockedShoppingList().toggle).toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry Catalog search' }));
+    expect(await screen.findByRole('button', { name: 'Add Oat milk from Catalog' })).toBeTruthy();
+  });
+
+  it('retains failed Add results and offers the same action for retry', async () => {
+    const add = jest.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce('added');
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), addOrReadd: add });
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('oat', 'Oat milk')] });
+    await render(<ShoppingListScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'oat');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add Oat milk from Catalog' }));
+    expect(await screen.findByText('Offline Use Add to retry.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oat milk from Catalog' }));
+    expect(await screen.findByText('Oat milk added to Shopping.')).toBeTruthy();
+    expect(screen.queryByText('Offline Use Add to retry.')).toBeNull();
+    expect(add.mock.calls).toEqual([['oat'], ['oat']]);
+  });
+
+  it('deduplicates all-store matches and explains additions hidden by Store without resetting the filter', async () => {
+    const milk = { ...item('milk', 'Milk'), store_id: 'market', store_name: 'Market' };
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [milk] });
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('catalog-milk', 'Milk'), catalogItem('oat', 'Oat milk')] });
+    const view = await render(<ShoppingListScreen />);
+    await act(async () => mockChoiceSelect.get('Store')!('none'));
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
+    await screen.findByRole('button', { name: 'Add Oat milk from Catalog' });
+    expect(screen.queryByRole('button', { name: 'Add Milk from Catalog' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show matching items from all stores' }));
+    expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
+    await act(async () => mockChoiceSelect.get('Store')!('none'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Oat milk from Catalog' }));
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [milk, { ...item('oat-row', 'Oat milk'), catalog_item_id: 'oat', store_id: 'market', store_name: 'Market' }] });
+    await view.rerender(<ShoppingListScreen />);
+    expect(screen.getByText('Oat milk added to Shopping. Hidden by your Store filter.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Store: No store' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show all stores' }));
+    expect(screen.getByRole('button', { name: 'Edit Oat milk' })).toBeTruthy();
+  });
+
+  it('seeds explicit Catalog creation and never creates on keyboard submit', async () => {
+    await render(<ShoppingListScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '  Oat milk  ');
+    await screen.findByRole('button', { name: 'Create item in Catalog' });
+    await fireEvent(screen.getByLabelText('Search or add an item'), 'submitEditing');
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Create item in Catalog' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(app)/(tabs)/shopping/catalog-item', params: { shoppingOriginScope: mockScopeValue, initialName: 'Oat milk', prefillScope: mockScopeValue } });
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('  Oat milk  ');
+  });
+
+  it.each([{ permissions: [] }, { permissions: ['catalog.items.create'] }, { permissions: ['shopping.check'] }])('keeps search useful without unauthorized Add/Create actions ($permissions)', async ({ permissions }) => {
+    mockedHouseholdState.mockReturnValue({ ...mockedHouseholdState(), selectedHousehold: { id: 'household-1', name: 'Home', time_zone: 'UTC', role: 'member', permissions } } as ReturnType<typeof useHouseholdState>);
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('oat', 'Oat milk')] });
+    await render(<ShoppingListScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
+    await screen.findByText('Oat milk');
+    expect(screen.queryByRole('button', { name: 'Add Oat milk from Catalog' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'bread');
+    expect(screen.queryByRole('button', { name: 'Add Bread again' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'missing');
+    expect(screen.queryByRole('button', { name: 'Create item in Catalog' })).toBeNull();
+  });
+
+  it('hides Catalog Create when only Shopping Add is permitted and refreshes the used cache on pull', async () => {
+    mockedHouseholdState.mockReturnValue({ ...mockedHouseholdState(), selectedHousehold: { id: 'household-1', name: 'Home', time_zone: 'UTC', role: 'member', permissions: ['shopping.add'] } } as ReturnType<typeof useHouseholdState>);
+    await render(<ShoppingListScreen />);
+    await act(async () => screen.getByTestId('screen').props.refreshControl.props.onRefresh());
+    expect(api.catalogItems).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'new');
+    await screen.findByText('No matching items in Catalog.');
+    expect(screen.queryByRole('button', { name: 'Create item in Catalog' })).toBeNull();
+    await act(async () => screen.getByTestId('screen').props.refreshControl.props.onRefresh());
+    expect(api.catalogItems).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['success', 'failure'])('ignores a pending Add %s after leaving and returning to the same scope', async (outcome) => {
+    const request = deferred<'added'>();
+    mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), addOrReadd: jest.fn(() => request.promise) });
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem('oat', 'Oat milk')] });
+    const view = await render(<ShoppingListScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'oat');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add Oat milk from Catalog' }));
+    mockScopeValue = 'other-session'; await view.rerender(<ShoppingListScreen />);
+    mockScopeValue = '["user-1","session-1","household-1"]'; await view.rerender(<ShoppingListScreen />);
+    await act(async () => { if (outcome === 'success') request.resolve('added'); else request.reject(new Error('Old failure')); });
+    expect(screen.queryByText('Oat milk added to Shopping.')).toBeNull();
+    expect(screen.queryByText(/Old failure/)).toBeNull();
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('');
+  });
+
   it.each(['IL', '  mil  ', 'milk'])('matches a trimmed case-insensitive name substring %j', async (query) => {
     await render(<ShoppingListScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), query);
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), query);
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit Bread' })).toBeNull();
     expect(screen.getByTestId('shopping-to-buy-count').props.children).toBe(1);
@@ -95,13 +252,13 @@ describe('Shopping list screen', () => {
   it('searches Household item names but excludes category, Store and amount text', async () => {
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [item('milk', 'Milk'), { ...item('soap', 'Dish Soap'), catalog_item_type: 'household', store_id: 'soap-shop', store_name: 'Milk Market', category_name: 'Milk supplies', amount: '99' }] });
     await render(<ShoppingListScreen />);
-    const input = screen.getByLabelText('Search shopping list');
+    const input = screen.getByLabelText('Search or add an item');
     await fireEvent.changeText(input, 'mil');
     expect(screen.queryByRole('button', { name: 'Edit Dish Soap' })).toBeNull();
     await fireEvent.changeText(input, 'SOA');
     expect(screen.getByRole('button', { name: 'Edit Dish Soap' })).toBeTruthy();
     await fireEvent.changeText(input, '99');
-    expect(screen.getByText('No items match your search.')).toBeTruthy();
+    expect(screen.getByText('No items on your Shopping list match this search.')).toBeTruthy();
     expect(screen.queryByText('Nothing to buy yet. Add items from your Catalog.')).toBeNull();
     expect(screen.queryByText('No purchased items yet.')).toBeNull();
   });
@@ -110,15 +267,15 @@ describe('Shopping list screen', () => {
     await render(<ShoppingListScreen />);
     await fireEvent.press(screen.getByRole('button', { name: /^Purchased/ }));
     expect(screen.queryByText('Bread')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'bread');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'bread');
     expect(screen.getByRole('checkbox', { name: 'Mark Bread not purchased' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Purchased/ })).toBeNull();
     expect(screen.getByTestId('shopping-purchased-count').props.children).toBe(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('');
     expect(screen.getByRole('button', { name: /^Purchased/ }).props.accessibilityState.expanded).toBe(false);
     expect(screen.queryByText('Bread')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), '   ');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '   ');
     expect(screen.getByRole('button', { name: /^Purchased/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
   });
@@ -126,13 +283,13 @@ describe('Shopping list screen', () => {
   it('combines Store and No store filters with names and provides a useful no-results state', async () => {
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [{ ...item('milk', 'Milk'), store_id: 'market', store_name: 'Market' }, item('oat', 'Oat milk')] });
     await render(<ShoppingListScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await act(async () => mockChoiceSelect.get('Store')!('market'));
     expect(screen.queryByRole('button', { name: 'Edit Oat milk' })).toBeNull();
     await act(async () => mockChoiceSelect.get('Store')!('none'));
     expect(screen.getByRole('button', { name: 'Edit Oat milk' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit Milk' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'bread');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'bread');
     expect(screen.getByText('Try another name or change the Store filter.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Store: No store' })).toBeTruthy();
   });
@@ -150,18 +307,18 @@ describe('Shopping list screen', () => {
     ] });
     await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!(sort as string));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'item');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'item');
     expect(screen.getAllByRole('button', { name: /^Edit / }).map((row) => row.props.accessibilityLabel)).toEqual(expected);
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('button', { name: /^Sort: / }).props.accessibilityLabel).not.toBe('Sort: Not selected');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'item');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'item');
     expect(screen.getAllByRole('button', { name: /^Edit / }).map((row) => row.props.accessibilityLabel)).toEqual(expected);
   });
 
   it('keeps the query while checked rows move sections, refresh, and removal update the source list', async () => {
     const milk = item('milk', 'Milk');
     const view = await render(<ShoppingListScreen />);
-    const input = screen.getByLabelText('Search shopping list');
+    const input = screen.getByLabelText('Search or add an item');
     await fireEvent.changeText(input, 'milk');
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Mark Milk purchased' }));
     expect(mockedShoppingList().toggle).toHaveBeenCalledWith(milk);
@@ -170,13 +327,13 @@ describe('Shopping list screen', () => {
     expect(screen.getByTestId('shopping-to-buy-count').props.children).toBe(0);
     expect(screen.getByRole('checkbox', { name: 'Mark Milk not purchased' })).toBeTruthy();
     await act(async () => screen.getByTestId('screen').props.refreshControl.props.onRefresh());
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     await act(async () => screen.getByTestId('shopping-swipe-milk').props.onRemove());
     expect(mockedShoppingList().remove).toHaveBeenCalledWith(expect.objectContaining({ id: 'milk' }));
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [] });
     await view.rerender(<ShoppingListScreen />);
-    expect(screen.getByText('No items match your search.')).toBeTruthy();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByText('No items on your Shopping list match this search.')).toBeTruthy();
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText('Your shared Shopping list is ready for Catalog items.')).toBeTruthy();
   });
@@ -184,20 +341,20 @@ describe('Shopping list screen', () => {
   it.each(['household', 'session'])('clears search and keyboard ownership when the %s scope changes', async (kind) => {
     const removals = trackKeyboardSubscriptions();
     const view = await render(<ShoppingListScreen />);
-    await fireEvent(screen.getByLabelText('Search shopping list'), 'focus');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent(screen.getByLabelText('Search or add an item'), 'focus');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     expect(removals.length).toBeGreaterThan(0);
     expect(removals.every((remove) => remove.mock.calls.length === 0)).toBe(true);
     mockScopeValue = kind === 'household' ? '["user-1","session-1","household-2"]' : '["user-1","session-2","household-1"]';
     await view.rerender(<ShoppingListScreen />);
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('');
     expect(removals.every((remove) => remove.mock.calls.length > 0)).toBe(true);
   });
 
   it('keeps cleanup household-wide with zero visible matches, and preserves the query after success', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => { buttons?.find((button) => button.style === 'destructive')?.onPress?.(); });
     const view = await render(<ShoppingListScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'missing');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'missing');
     expect(screen.getByText('Applies to all stores, including hidden items.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Clear purchased items' }));
     expect(mockedShoppingList().clearPurchased).toHaveBeenCalledWith();
@@ -205,7 +362,7 @@ describe('Shopping list screen', () => {
     expect(await screen.findByText('1 purchased item removed.')).toBeTruthy();
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [item('milk', 'Milk')] });
     await view.rerender(<ShoppingListScreen />);
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('missing');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('missing');
     expect(screen.getByRole('button', { name: 'Clear entire list' })).toBeTruthy();
     alert.mockRestore();
   });
@@ -214,8 +371,8 @@ describe('Shopping list screen', () => {
     await render(<ShoppingListScreen />);
     for (const action of ['focus', 'type', 'clear']) {
       await act(async () => { const row = screen.getByTestId('shopping-swipe-milk'); row.props.onDragStart(); row.props.onDragEnd(); row.props.onReveal(); });
-      if (action === 'focus') await fireEvent(screen.getByLabelText('Search shopping list'), 'focus');
-      else if (action === 'type') await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+      if (action === 'focus') await fireEvent(screen.getByLabelText('Search or add an item'), 'focus');
+      else if (action === 'type') await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
       else await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
       expect(screen.queryByRole('button', { name: 'Remove Milk from Shopping' })).toBeNull();
       await fireEvent.press(screen.getByRole('checkbox', { name: 'Mark Milk purchased' }));
@@ -227,18 +384,18 @@ describe('Shopping list screen', () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss');
     const removals = trackKeyboardSubscriptions();
     await render(<ShoppingListScreen />);
-    await fireEvent(screen.getByLabelText('Search shopping list'), 'focus');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+    await fireEvent(screen.getByLabelText('Search or add an item'), 'focus');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
     await fireEvent.press(screen.getByRole('button', { name: action }));
     expect(dismiss).toHaveBeenCalled();
     expect(removals.every((remove) => remove.mock.calls.length > 0)).toBe(true);
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
   });
 
   it('clears text without leaving search, and submits to dismiss the keyboard', async () => {
     const removals = trackKeyboardSubscriptions();
     await render(<ShoppingListScreen />);
-    const input = screen.getByLabelText('Search shopping list');
+    const input = screen.getByLabelText('Search or add an item');
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
@@ -289,11 +446,11 @@ describe('Shopping list screen', () => {
     const view = await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
     expect(screen.queryByRole('button', { name: 'Edit Milk' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), '  MI  ');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '  MI  ');
     await act(async () => screen.getByTestId('screen').props.refreshControl.props.onRefresh());
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [{ ...milk, category_name: 'Chilled' }] });
     await view.rerender(<ShoppingListScreen />);
@@ -301,12 +458,12 @@ describe('Shopping list screen', () => {
     await act(async () => mockChoiceSelect.get('Sort')!('name-asc'));
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     expect(screen.queryByRole('button', { name: 'Edit Milk' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('button', { name: 'Chilled, 1 item' }).props.accessibilityState.expanded).toBe(false);
     await fireEvent.press(screen.getByRole('button', { name: 'Chilled, 1 item' }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Chilled, 1 item' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('button', { name: 'Chilled, 1 item' }).props.accessibilityState.expanded).toBe(true);
@@ -336,13 +493,13 @@ describe('Shopping list screen', () => {
     const view = await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
     mockScopeValue = change === 'household' ? '["user-1","session-1","household-2"]' : '["user-1","session-2","household-1"]';
     await view.rerender(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     expect(screen.getByRole('button', { name: 'Dairy, 1 item' }).props.accessibilityState.expanded).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     expect(screen.getByRole('button', { name: 'Dairy, 1 item' }).props.accessibilityState.expanded).toBe(true);
   });
 
@@ -353,7 +510,7 @@ describe('Shopping list screen', () => {
     await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Dairy, 1 item' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Clear entire list' }));
     const buttons = alert.mock.calls.at(-1)![2]!;
@@ -451,9 +608,9 @@ describe('Shopping list screen', () => {
     await act(async () => mockChoiceSelect.get('Store')!('market'));
     expect(screen.getByRole('button', { name: 'Market, 1 item' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'No store, 1 item' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'rice');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'rice');
     expect(screen.queryAllByTestId(/^shopping-group-/)).toHaveLength(0);
-    expect(screen.getByText('No items match your search.')).toBeTruthy();
+    expect(screen.getByText('No items on your Shopping list match this search.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear entire list' })).toBeTruthy();
   });
 
@@ -465,10 +622,10 @@ describe('Shopping list screen', () => {
     await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
     await fireEvent.press(screen.getByRole('button', { name: /^Purchased/ }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'paper');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'paper');
     expect(screen.getByRole('button', { name: 'Pantry (Household), 1 item' })).toBeTruthy();
     expect(screen.queryByText('Pantry (Food)')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'rice');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'rice');
     expect(screen.getByRole('button', { name: 'Pantry (Food), 1 item' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('button', { name: /^Purchased/ }).props.accessibilityState.expanded).toBe(false);
@@ -480,7 +637,7 @@ describe('Shopping list screen', () => {
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [milk] });
     const view = await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Mark Milk purchased' }));
     expect(mockedShoppingList().toggle).toHaveBeenCalledWith(milk);
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [{ ...milk, is_checked: true }] });
@@ -492,7 +649,7 @@ describe('Shopping list screen', () => {
     await view.rerender(<ShoppingListScreen />);
     expect(screen.getByRole('button', { name: 'Chilled, 1 item' })).toBeTruthy();
     expect(screen.queryByText('Dairy')).toBeNull();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     expect(screen.getByRole('button', { name: 'Sort: Category' })).toBeTruthy();
   });
 
@@ -509,11 +666,11 @@ describe('Shopping list screen', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => { buttons?.find((button) => button.style === 'destructive')?.onPress?.(); });
     await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('category'));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Clear purchased items' }));
     expect(mockedShoppingList().clearPurchased).toHaveBeenCalledWith();
     expect(mockedShoppingList().clear).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     expect(screen.getByRole('button', { name: 'Sort: Category' })).toBeTruthy();
     alert.mockRestore();
   });

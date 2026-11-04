@@ -60,7 +60,10 @@ November 3 release notes: Felipe accepts automatic widget availability. Before
 release he reports clipped welcome/login headings, chooses combined Shopping-list
 and Catalog search with Add buttons, and records weekly essentials/reminders as
 a future idea. The focused entry-typography repair is implemented separately;
-`docs/plans/shopping-search-and-add.md` awaits review before that behavioral change.
+`docs/plans/shopping-search-and-add.md` was approved and implemented: Shopping
+search also finds active Catalog items with Add, purchased Add again, explicit
+Create with scoped prefill, and Store-filter explanations. Phone review remains
+separate from automated validation; see `docs/qa/shopping-search-and-add.md`.
 F17 weekly essentials is captured in the family-trial inventory, with ownership,
 reminder delivery and placement intentionally undecided; it is not release scope.
 

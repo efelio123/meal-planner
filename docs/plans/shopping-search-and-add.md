@@ -1,6 +1,6 @@
 # Shopping search and Add from Catalog
 
-Status: proposed November 3, 2026; awaiting Felipe review before implementation.
+Status: approved by Felipe November 3, 2026; implemented and validated locally.
 Branch: codex/release-polish-auth-shopping, based on accepted automatic-widget
 work. Preserve that committed work and the separate focused entry-title repair.
 Felipe explicitly chooses combined list/Catalog search after re-answering the
@@ -86,3 +86,19 @@ no live-data reset, paid resource, push or merge is included by this plan alone.
 Approve the above combined search behavior, including Add again for Purchased
 and explicit Store-filter explanations. Then the chat agent implements directly
 on this branch, as requested for the current release fixes.
+
+## Implementation and validation (November 3)
+
+Implemented directly by the chat agent under Felipe's explicit approval. Shopping
+remains a tab root using the existing keyboard frame. The new feature hook owns
+the lazy scoped Catalog cache; per-Catalog-ID pending actions reuse addOrReadd.
+Search/Create uses the existing scoped Shopping Catalog route and name prefill.
+No API, schema, dependency, Calendar or family-data changes.
+
+Targeted validation covers all eight Shopping/Router suites: the initial run had
+301 passing cases and one invalid parameterized permission fixture. That fixture
+was corrected; the full Shopping-screen suite then passed (78 cases). The other
+seven suites, including actual Router add/re-add/create-return and scoped-cache
+races, passed in the coordinated run. TypeScript and changed-file ESLint passed.
+Phone build/delivery and remaining physical checks are recorded in
+`docs/qa/shopping-search-and-add.md`.

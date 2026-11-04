@@ -678,17 +678,17 @@ describe('signed-in startup routing', () => {
     const neededToggle = () => within(screen.getByTestId('shopping-group-needed-category:d')).getByRole('button', { name: 'Dairy, 1 item' });
     await fireEvent.press(neededToggle());
     expect(screen.queryByRole('button', { name: 'Edit Milk' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
     await fireEvent.press(neededToggle());
     expect(screen.queryByRole('button', { name: 'Edit Milk' })).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Milk' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
     await fireEvent.changeText(screen.getByLabelText('Amount'), '3');
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     await fireEvent.press(neededToggle());
     await navigateTo(rendered, '/recipes');
     await navigateTo(rendered, '/shopping');
@@ -750,14 +750,14 @@ describe('signed-in startup routing', () => {
     await screen.findByRole('button', { name: 'Warehouse, 2 items' });
     expect(screen.queryByTestId('shopping-group-needed-store:market')).toBeNull();
     expect(rows.find((row) => row.id === 'shopping-milk')).toEqual(expect.objectContaining({ amount: '2', shopping_unit_code: 'bag', store_id: 'warehouse', is_checked: false }));
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Store' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Category' }));
     rows = rows.map((row) => row.category_id === 'dairy' ? { ...row, category_name: 'Chilled' } : row);
     await act(async () => within(screen.getByTestId('screen-inline-keyboard-area')).getByTestId('screen').props.refreshControl.props.onRefresh());
     await screen.findByRole('button', { name: 'Chilled, 1 item' });
     expect(screen.queryByText('Dairy')).toBeNull();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Clear purchased items' }));
     await screen.findByText('1 purchased item removed.');
     expect(api.clearPurchasedShoppingItems).toHaveBeenCalledWith(expect.any(Function), 'household-a');
@@ -765,7 +765,7 @@ describe('signed-in startup routing', () => {
     expect(rows.map((row) => row.id)).toEqual(['shopping-milk', 'oats']);
     expect(screen.getByRole('button', { name: 'Chilled, 1 item' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sort: Category' })).toBeTruthy();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     alert.mockRestore();
   });
 
@@ -779,17 +779,17 @@ describe('signed-in startup routing', () => {
     });
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await screen.findByText('Milk');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
     expect(api.shoppingList).toHaveBeenCalledTimes(1);
     await navigateTo(rendered, '/recipes');
     await navigateTo(rendered, '/shopping');
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Milk' }));
     await screen.findByRole('button', { name: 'Save changes' });
     await fireEvent.changeText(screen.getByLabelText('Amount'), '2');
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     expect(api.updateShoppingListItem).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Milk' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
@@ -797,16 +797,16 @@ describe('signed-in startup routing', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
     await screen.findByText('3');
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     await fireEvent.press(screen.getByRole('button', { name: 'Store: All stores' }));
     await screen.findByRole('button', { name: 'No store' });
     await fireEvent.press(screen.getByRole('button', { name: 'Close Store choices' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recently added' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Name A–Z' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     expect(screen.getByRole('button', { name: 'Sort: Name A–Z' })).toBeTruthy();
   });
 
@@ -823,19 +823,74 @@ describe('signed-in startup routing', () => {
     });
     await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await screen.findByText('Milk');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await act(async () => within(screen.getByTestId('screen-inline-keyboard-area')).getByTestId('screen').props.refreshControl.props.onRefresh());
     await act(async () => { mockSetSelectedHouseholdId?.('household-b'); });
     await screen.findByText('Soap');
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'soap');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'soap');
     await act(async () => { stale.resolve({ shopping_list: { ...shoppingListResponse().shopping_list, items: [shoppingRow({ name: 'Stale milk' })] } }); });
     expect(screen.queryByText('Stale milk')).toBeNull();
     expect(screen.getByText('Soap')).toBeTruthy();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('soap');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('soap');
     await act(async () => { mockSetClerkIdentity?.('user-b', 'session-b'); });
-    await waitFor(() => expect(screen.getByLabelText('Search shopping list').props.value).toBe(''));
+    await waitFor(() => expect(screen.getByLabelText('Search or add an item').props.value).toBe(''));
     expect(await screen.findByText('Soap')).toBeTruthy();
+  });
+
+
+  it('quick-adds a Catalog search result without leaving Shopping and keeps server defaults', async () => {
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem({ shopping_unit_code: 'pound', preferred_store_id: 'market' })] });
+    jest.mocked(api.addShoppingListItem).mockResolvedValue({ item: shoppingRow({ amount: '1', unit_label: 'Pound', store_name: 'Market', store_id: 'market' }) });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await rendered;
+    await screen.findByText('Your shared Shopping list is ready for Catalog items.');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '  MIL  ');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add Milk from Catalog' }));
+    await screen.findByRole('button', { name: 'Edit Milk' });
+    expect(rendered.getPathname()).toBe('/shopping');
+    expect(api.addShoppingListItem).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'item-1', { amount: '1' });
+    expect(screen.getByText('1 Pound · Market')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add Milk from Catalog' })).toBeNull();
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('  MIL  ');
+  });
+
+  it('re-adds a purchased search match with its current amount/unit/store and no duplicate POST', async () => {
+    const purchased = shoppingRow({ amount: '2', unit_label: 'Pound', store_name: 'Market', store_id: 'market', is_checked: true });
+    jest.mocked(api.shoppingList).mockResolvedValue({ shopping_list: { id: 'list-a', household_id: 'household-a', items: [purchased] } });
+    jest.mocked(api.catalogItems).mockResolvedValue({ items: [catalogItem()] });
+    jest.mocked(api.reAddShoppingListItem).mockResolvedValue({ item: { ...purchased, is_checked: false } });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await rendered;
+    await screen.findByRole('button', { name: 'Edit Milk' });
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Milk again' }));
+    await screen.findByRole('checkbox', { name: 'Mark Milk purchased' });
+    expect(api.reAddShoppingListItem).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'shopping-milk');
+    expect(api.addShoppingListItem).not.toHaveBeenCalled();
+    expect(screen.getByText('2 Pound · Market')).toBeTruthy();
+    expect(rendered.getPathname()).toBe('/shopping');
+  });
+
+  it('prefills explicit creation from Shopping search and returns with the query and auto-added item', async () => {
+    const created = catalogItem({ name: 'Oat milk' });
+    let saved = false;
+    jest.mocked(api.catalogItems).mockImplementation(async () => ({ items: saved ? [created] : [] }));
+    jest.mocked(api.createCatalogItem).mockImplementation(async () => { saved = true; return { item: created }; });
+    jest.mocked(api.addShoppingListItem).mockResolvedValue({ item: shoppingRow({ name: 'Oat milk' }) });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await rendered;
+    await screen.findByText('Your shared Shopping list is ready for Catalog items.');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), '  Oat milk  ');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Create item in Catalog' }));
+    expect((await screen.findByLabelText('Item name')).props.value).toBe('Oat milk');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create & add to Shopping' }).props.accessibilityState?.disabled).toBe(false));
+    await fireEvent.press(screen.getByRole('button', { name: 'Create & add to Shopping' }));
+    await screen.findByRole('button', { name: 'Edit Oat milk' });
+    expect(rendered.getPathname()).toBe('/shopping');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('  Oat milk  ');
+    expect(screen.queryByRole('button', { name: 'Add Oat milk from Catalog' })).toBeNull();
+    expect(api.addShoppingListItem).toHaveBeenCalledTimes(1);
   });
 
   it('adds from the Catalog picker in one selection with amount 1 and no preference overrides', async () => {
@@ -844,7 +899,7 @@ describe('signed-in startup routing', () => {
     const renderResult = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await renderResult;
     await screen.findByText('Your shared Shopping list is ready for Catalog items.');
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'mi');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'mi');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Add from Catalog' }));
     expect(await screen.findByRole('button', { name: 'Add Milk from Catalog' })).toBeTruthy();
@@ -860,7 +915,7 @@ describe('signed-in startup routing', () => {
     expect(screen.getByRole('button', { name: 'Edit Milk' })).toBeTruthy();
     expect(api.addShoppingListItem).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'item-1', { amount: '1' });
     expect(api.shoppingList).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('mi');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
   });
 
   it('re-adds a purchased item in place and keeps the multi-add picker and search open', async () => {
@@ -872,7 +927,7 @@ describe('signed-in startup routing', () => {
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await rendered;
     await screen.findByRole('button', { name: 'Edit Milk' });
-    await fireEvent.changeText(screen.getByLabelText('Search shopping list'), 'milk');
+    await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
     await fireEvent.press(screen.getByRole('button', { name: 'Add from Catalog' }));
     await screen.findByRole('button', { name: 'Add Milk from Catalog' });
     await fireEvent.changeText(screen.getByLabelText('Search Catalog'), 'mil');
@@ -885,7 +940,7 @@ describe('signed-in startup routing', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
     expect(screen.getByRole('checkbox', { name: 'Mark Milk purchased' })).toBeTruthy();
-    expect(screen.getByLabelText('Search shopping list').props.value).toBe('milk');
+    expect(screen.getByLabelText('Search or add an item').props.value).toBe('milk');
     expect(screen.getByText('2 Pound · Market')).toBeTruthy();
     expect(api.shoppingList).toHaveBeenCalledTimes(1);
   });
