@@ -41,8 +41,8 @@ new main merge, CI run, phone update or broad Android acceptance.
 | B04 | Household Catalog items do not show an empty More details disclosure. | ✅ | ☐ |
 | B05 | Recipe ingredient creation: Create/Manage Store and Shopping Unit open visibly and return to the correct draft; edit names prefill. | ✅ | ☐ |
 | B06 | New recipe ingredients use the saved Catalog recipe unit without overwriting existing overrides. | ✅ | ☐ |
-| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Trial decimal keypad with / and Space controls is ready locally. | ✅ New keypad trial | ☐ |
-| B08 | Reopened November 4: while searching units, keyboard covers Use custom unit. Local repair moves it directly below search and opens the unit picker expanded; confirmation also has a fixed footer. | ◐ Repair ready for phone review | ☐ |
+| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Numeric-keypad trial rejected; original regular keyboard restored locally. | ✅ Regular keyboard restored | ☐ |
+| B08 | Reopened November 4: while searching units, keyboard covers Use custom unit. Follow-up puts the plain matching action in a fixed footer above the keyboard; confirmation also has a fixed footer. | ◐ Repair ready for phone review | ☐ |
 | B09 | Create Food item stays pinned/reachable below long ingredient search results. | ✅ | ☐ |
 | B10 | Pull-to-refresh Recipes shows additions from another household member; preserves search/view. | ✅ | ☐ |
 | B11 | Catalog Edit opened blank: Felipe explicitly marks resolved on November 4 after retesting existing values. No speculative loading repair was made. | ✅ Resolved by retest | ✅ |
@@ -103,10 +103,11 @@ new main merge, CI run, phone update or broad Android acceptance.
 | R26 | Widgets available automatically; Profile keeps Refresh/status rather than an enable switch. | ✅ | ☐ |
 | R27 | Welcome/sign-in/sign-up/onboarding/error headings use non-clipping title metrics. | ✅ Recheck entry pages | ☐ |
 | R28 | Android optimized-release startup crash fixed; corrected app installed and observed at sign-in on Samsung. | ✅ | ☐ |
-| R29 | Ingredient details shows a chevron and opens shared Catalog details/Edit; Back keeps ingredient and recipe drafts, in Recipes and Plan. | ✅ Ready locally | ☐ |
-| R30 | Category edit has a labelled bordered name field and explicitly locked Food/Household type. | ✅ Ready locally | ☐ |
-| R31 | Tapping a recipe in Add meal adds it immediately to the chosen day/slot; rapid taps add once, failures allow retry. Edit meal retains Save. | ✅ Ready locally | ☐ |
+| R29 | Ingredient details shows a chevron and opens shared Catalog details/Edit; Back keeps ingredient and recipe drafts, in Recipes and Plan. | ✅ | ✅ |
+| R30 | Category edit has a labelled bordered name field; read-only Food/Household type keeps the short Type label. | ✅ Ready locally | ☐ |
+| R31 | Tapping a recipe in Add meal adds it immediately to the chosen day/slot; rapid taps add once, failures allow retry. Extended locally to replacement recipe taps; other edits retain Save. | ✅ Ready locally | ☐ |
 | R32 | Plan recipe search → Create recipe seeds the searched name once; saving the created recipe returns and adds it to the retained day/slot. | ✅ Ready locally | ☐ |
+| R33 | Plan Create recipe stays in a fixed footer above search keyboard/suggestions; same native footer pattern as Add ingredient. | ◐ Ready for phone review | ☐ |
 
 ## Outstanding additions / known follow-ups
 
@@ -273,3 +274,14 @@ B07 trial approval:
 B08 clarification:
 
 > when I go to select a unit, If i search anything , the keyboard covers the use custom unit button. Is there another use custom unit button somewhere else in the app?
+
+
+## November 4 follow-up feedback (verbatim)
+
+> 2: i dont like it. Revert to regular keyboard.
+> 3: put the use custom unit buttom on top of the keyboard. It should look the exact same as other sheets that have searches, like the add ingredient sheet. I also noticed that this button is styled differently that other similar sheets. Style it the same. The other dont look like buttons necesarily. Make it look the same as the rest.
+> 4: No need for the cannot be changed text next to type. Just remove it and leave as it was.
+> 5: This looks good but i found another use case. When a meal is in place and you try to replace it for another, you have to choose the new meal and hit save changes. Make it the same as adding: clicking on a new meal saves changes right away
+> 6: when I search for a recipe in add meal, the create new recipe is hidden behind the keyboard's autofill suggestions. Move the page up a bit so the button can be clicked without closing the keyboard
+>
+> Everything else looks great. Make these Edits

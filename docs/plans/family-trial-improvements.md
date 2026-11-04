@@ -13,8 +13,8 @@ with Samsung sign-in/family/widget setup and calendar device acceptance pending.
 F17 weekly essentials, sectioned directions and historical kept-calendar cleanup
 remain future work; the stale exports-history flag remains a known follow-up.
 Recent UI refinements are on Felipe's latest build; Loryn still needs the newer
-follow-ups. B11 alone is marked user-retested in the new audit; new local fixes
-retain unchecked acceptance cells.
+follow-ups. B11 and the new ingredient-to-Catalog flow are user-accepted;
+follow-up keyboard/footer/replacement changes retain pending acceptance cells.
 
 
 Current checkpoint — November 1, 2026: the original confirmed bug fixes and

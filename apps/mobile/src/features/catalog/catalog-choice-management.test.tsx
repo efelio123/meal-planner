@@ -103,8 +103,8 @@ describe('Catalog choice management presentation', () => {
     const input = await view.findByLabelText('category name');
     await waitFor(() => expect(input.props.value).toBe('Produce'));
     expect(StyleSheet.flatten(input.props.style)).toMatchObject({ borderWidth: 1, padding: 12 });
-    expect(view.getByText('Type (cannot be changed)')).toBeTruthy();
-    expect(view.getByText('Food and Household types cannot be changed after a category is created.')).toBeTruthy();
+    expect(view.getByText('Type')).toBeTruthy();
+    expect(view.queryByText('Type (cannot be changed)')).toBeNull();
     expect(view.queryByTestId('category-type-controls')).toBeNull();
     await fireEvent.changeText(input, 'Fresh produce');
     expect(view.getByLabelText('category name').props.value).toBe('Fresh produce');

@@ -552,7 +552,7 @@ function CatalogCategoryForm({ layout, editing = false }: ChoiceFormProps) {
                 <ThemedInput editable={allowed} accessibilityLabel="category name" accessibilityHint="Edit this category's name" onChangeText={setCategoryName} placeholder="Category name" value={categoryName} />
               </View>
               <View style={[styles.typeRow, !editing && styles.createTypeRow, { borderTopColor: theme.border }]}>
-                <ThemedText themeColor="textSecondary">{editing ? 'Type (cannot be changed)' : 'Type'}</ThemedText>
+                <ThemedText themeColor="textSecondary">Type</ThemedText>
                 {editing ? <View testID="category-type-value" style={styles.categoryTrailingValue}><ThemedText>{categoryType === 'food' ? 'Food' : 'Household'}</ThemedText></View> : (
                   <View testID="category-type-controls" style={styles.categoryTypes}>
                     {(['food', 'household'] as const).map((value) => (
@@ -564,7 +564,6 @@ function CatalogCategoryForm({ layout, editing = false }: ChoiceFormProps) {
                 )}
               </View>
             </View>
-            {editing ? <ThemedText themeColor="textSecondary">Food and Household types cannot be changed after a category is created.</ThemedText> : null}
             <Pressable accessibilityLabel={`Emoji: ${emoji ?? 'Not set'}`} accessibilityRole="button" disabled={!allowed} onPress={openEmojiSheet} style={[styles.categorySettingRow, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
               <ThemedText>Emoji</ThemedText><EmojiText style={styles.emojiPreview}>{emoji ?? '—'}</EmojiText><DisclosureChevron />
             </Pressable>

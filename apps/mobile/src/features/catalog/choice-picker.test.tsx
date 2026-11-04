@@ -82,7 +82,7 @@ describe('Catalog choice native sheet', () => {
     expect(within(footer).getByRole('button', { name: 'Create store' })).toBeTruthy();
     expect(within(view.getByTestId('catalog-choice-scroll')).queryByRole('button', { name: 'Manage stores' })).toBeNull();
   });
-  it('keeps Use custom unit outside long search results and retains a usable custom-entry save', async () => {
+  it('anchors a plain custom-unit action after search results and retains a fixed custom-entry save', async () => {
     const onCustomSelect = jest.fn();
     const field = await render(<ChoicePicker label="Unit" choices={Array.from({ length: 40 }, (_, index) => ({ id: `unit-${index}`, label: `Unit ${index}` }))} value="" searchable onSelect={jest.fn()} onCustomSelect={onCustomSelect} />);
     await fireEvent.press(field.getByTestId('choice-picker-field'));
@@ -95,6 +95,14 @@ describe('Catalog choice native sheet', () => {
     expect(within(sheet.getByTestId('catalog-custom-unit-action')).getByRole('button', { name: 'Use custom unit' })).toBeTruthy();
     expect(sheet.getByRole('button', { name: 'Unit 39' })).toBeTruthy();
     expect(within(sheet.getByTestId('catalog-choice-scroll')).queryByRole('button', { name: 'Use custom unit' })).toBeNull();
+    const action = sheet.getByRole('button', { name: 'Use custom unit' });
+    const actionStyle = StyleSheet.flatten(action.props.style);
+    expect(actionStyle.borderTopWidth).toBe(StyleSheet.hairlineWidth);
+    expect(actionStyle.backgroundColor).toBeUndefined();
+    expect(actionStyle.borderRadius).toBeUndefined();
+    const siblings = sheet.getByTestId('catalog-choice-sheet').children;
+    expect(siblings.indexOf(sheet.getByTestId('catalog-custom-unit-action'))).toBeGreaterThan(siblings.indexOf(sheet.getByTestId('catalog-choice-scroll')));
+
     await fireEvent.press(sheet.getByRole('button', { name: 'Use custom unit' }));
     expect(within(sheet.getByTestId('catalog-custom-unit-scroll')).queryByRole('button', { name: 'Use custom unit' })).toBeNull();
     expect(sheet.getByTestId('catalog-custom-unit-footer').props.collapsable).toBe(false);

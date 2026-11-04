@@ -60,8 +60,10 @@ November 4 recipe/Catalog review follow-up: Felipe directly authorizes local
 implementation of shared Catalog detail/edit access from ingredient sheets,
 clearer Category editing, immediate recipe add in Plan and scoped recipe-name
 prefill from Plan search. B08 is reopened (custom-unit action hidden during unit
-search); its local repair awaits phone geometry acceptance. B07's decimal keypad
-with / and Space controls is an explicitly reversible trial. B11 is closed by
+search); its local repair awaits phone geometry acceptance. B07's decimal-keypad trial is rejected after phone review and reverted to the
+regular keyboard. Follow-up aligns the custom-unit footer with other searches,
+pins Plan Create recipe above the keyboard and extends tap-to-save to replacing
+a planned recipe. B11 is closed by
 Felipe's retest. See `docs/plans/recipe-catalog-review-fixes.md` and
 `docs/qa/recipe-catalog-review-fixes.md`. No API/schema/dependency or installed
 family phone changes in this batch.

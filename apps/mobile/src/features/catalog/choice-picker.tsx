@@ -90,9 +90,6 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
       </View>
     </> : <>
       {searchable ? <ThemedInput ref={searchInput} accessibilityLabel={`Search ${label}`} onChangeText={(value) => { setSearch(value); results.current?.scrollTo({ y: 0, animated: false }); }} placeholder={`Search ${label.toLocaleLowerCase()}`} value={search} returnKeyType="search" /> : null}
-      {onCustomSelect ? <View collapsable={false} testID="catalog-custom-unit-action" style={styles.footer}>
-        <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { backgroundColor: theme.surfaceSelected }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={22} tintColor={theme.link} /><ThemedText themeColor="link">Use custom unit</ThemedText></Pressable>
-      </View> : null}
       <ScrollView ref={results} testID="catalog-choice-scroll" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.list} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled" style={styles.choices}>
         <View style={[styles.choiceCard, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
           {emptyChoiceLabel ? <Pressable accessibilityLabel={emptyChoiceLabel} accessibilityRole="button" accessibilityState={{ selected: !selectedId }} onPress={() => choose('')} style={styles.choice}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'circle.slash', android: 'block', web: 'block' }} size={24} tintColor={theme.textSecondary} /><ThemedText style={styles.choiceLabel}>{emptyChoiceLabel}</ThemedText>{!selectedId ? <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} tintColor={theme.link} /> : null}</Pressable> : null}
@@ -107,6 +104,12 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
           {filtered.length === 0 ? <ThemedText themeColor="textSecondary" style={styles.noChoices}>No matching choices.</ThemedText> : null}
         </View>
       </ScrollView>
+      {onCustomSelect ? <View collapsable={false} testID="catalog-custom-unit-action" style={styles.footer}>
+        <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { borderTopColor: theme.border }]}>
+          <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={24} tintColor={theme.link} />
+          <ThemedText themeColor="link" style={styles.choiceLabel}>Use custom unit</ThemedText><DisclosureChevron variant="action" />
+        </Pressable>
+      </View> : null}
       {onCreate || onManage ? <View collapsable={false} testID="catalog-choice-footer" style={styles.footer}>
       {onCreate || onManage ? <View style={[styles.actions, { borderColor: theme.surfaceSelected, backgroundColor: theme.surfaceSelected }]}>
         {onCreate ? <Pressable accessibilityLabel={createActionLabel} accessibilityRole="button" onPress={() => runRouteAction(() => onCreate(search.trim()))} style={styles.action}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={26} tintColor={theme.link} /><ThemedText themeColor="link">{createActionLabel}</ThemedText></Pressable> : null}
@@ -208,7 +211,7 @@ const styles = StyleSheet.create({
   choiceLabel: { flex: 1 },
   groupHeading: { fontSize: 13, fontWeight: '600', paddingBottom: 4, paddingHorizontal: 16, paddingTop: 14 },
   noChoices: { padding: 16 },
-  customAction: { alignItems: 'center', borderRadius: 14, flexDirection: 'row', gap: 16, minHeight: 58, paddingHorizontal: 18 },
+  customAction: { alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 12, minHeight: 58, paddingTop: 8 },
   customEntry: { gap: 14, paddingBottom: 8 },
   actions: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   action: { alignItems: 'center', flexDirection: 'row', gap: 18, minHeight: 64, paddingHorizontal: 20 },

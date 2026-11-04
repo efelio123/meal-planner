@@ -62,3 +62,22 @@ https://docs.expo.dev/versions/v58.0.0/
 https://docs.expo.dev/router/advanced/modals/
 https://reactnative.dev/docs/textinput
 https://reactnative.dev/docs/inputaccessoryview
+
+
+## November 4 phone-review follow-up (directly requested)
+
+Felipe accepts Catalog access and Plan tap-add/prefill. He rejects the B07 trial:
+revert its isolated commit to the original regular keyboard. Keep the labelled
+bordered category name, restore Type's original short label and remove the added
+cannot-change explanatory wording. Move Use custom unit to a fixed footer above
+the keyboard with the same plain icon/text/divider/chevron row as Add ingredient's
+Create action. Keep the searchable result list bounded above it. Move Plan's
+Create recipe out of the search ScrollView into a fixed native footer, using the
+existing measured keyboard frame rather than guessed padding. Preserve header,
+scrolling results, native detents and keyboard ownership. Extend immediate recipe
+selection to replacing an existing meal: save the explicit new recipe with the
+existing revision guard, synchronous tap latch, retained errors/retry and scoped
+late-result protection. Other edit fields keep explicit Save changes. Targeted
+Plan Router, choice-sheet, recipe keyboard, category, keyboard-layout tests,
+TypeScript and changed-source lint follow the complete edits. Physical keyboard
+geometry remains Felipe's review. No API/schema/native deployment.

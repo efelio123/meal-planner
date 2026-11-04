@@ -2386,7 +2386,7 @@ describe('signed-in startup routing', () => {
     const typeStyle = StyleSheet.flatten(screen.getByTestId('category-type-value').props.style);
     const countStyle = StyleSheet.flatten(screen.getByTestId('category-item-count').props.style);
     expect(nameStyle).toEqual(expect.objectContaining({ borderWidth: 1, padding: 12 }));
-    expect(screen.getByText('Type (cannot be changed)')).toBeTruthy();
+    expect(screen.getByText('Type')).toBeTruthy();
     expect(typeStyle).toEqual(expect.objectContaining({ alignItems: 'flex-end', flex: 1 }));
     expect(countStyle).toEqual(expect.objectContaining({ textAlign: 'right' }));
     expect(screen.getByRole('button', { name: 'Emoji: 🧀' })).toBeTruthy();
