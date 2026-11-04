@@ -1467,7 +1467,7 @@ describe('signed-in startup routing', () => {
     expect(renderResult.getPathname()).toBe('/profile/my-households/household-a');
     expect(api.updateHousehold).toHaveBeenCalledWith(expect.any(Function), 'household-a', {
       name: 'Renamed home', time_zone: 'UTC',
-    });
+    }, expect.objectContaining({ id: 'household-a', name: 'Home', time_zone: 'UTC' }));
   });
 
   it('keeps the edit route mounted until its deferred refresh returns updated details', async () => {

@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** Shared visual roles; feature screens still own their behavior and content. */
 export const visualStyles = StyleSheet.create({
+  entryTitle: { fontSize: 30, fontWeight: '700', lineHeight: 38 },
   tabTitle: { fontSize: 32, fontWeight: '700', lineHeight: 40 },
   sectionTitle: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
   sheetTitle: { flexShrink: 1, fontSize: 20, fontWeight: '700', lineHeight: 26 },
