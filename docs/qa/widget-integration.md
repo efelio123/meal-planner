@@ -245,3 +245,16 @@ failure. No native-code, entitlement, dependency, API/schema or DB changes. Prev
 native tests are historical. Physical first-use/normal refresh, page layout and
 OS placement review still need the signed update. No real household widget state
 is reset during validation; first-use/legacy preference cases use isolated mocks.
+
+Signed phone delivery: source `8f26cad` is transferred as three hash-verified
+production widget files over the verified picker/calendar baseline. The previous
+signed artifact is retained; native projects/dependencies and the family API/DB
+are unchanged. Signed Release compilation, strict app/extension signatures,
+Felipe profile/storage entitlements, embedded family origin and automatic-widget
+JS markers pass. Retired Enable/Turn off strings are absent from the bundle.
+
+The update installs in place and launches on Felipe's iPhone. Family health passes,
+private per-phone provenance is updated and the completed build job is removed.
+Loryn remains on `2622b77`; no installation is requested/performed for her here.
+Physical automatic-availability/Profile layout/OS placement review is pending.
+No family binding/outbox is reset to simulate first use. No push/merge performed.

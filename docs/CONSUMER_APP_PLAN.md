@@ -62,7 +62,8 @@ for Refresh/status and necessary recovery; OS Home Screen placement stays manual
 Existing old enabled preferences must not gate availability or erase pending
 checkoffs. See `docs/plans/widgets-default-availability.md`. This supersedes the
 original app-level opt-in decision. 162 targeted tests, TypeScript and source lint
-pass; signed delivery/physical review are recorded in widget QA.
+pass. The signed `8f26cad` update is installed in place and launched on Felipe's
+phone; physical review remains pending. Delivery is recorded in widget QA.
 
 Latest acceptance (November 3): Felipe accepts the Apple/iCloud calendar sync
 integration after testing source `be95b2b` on his iPhone. The remaining reported
