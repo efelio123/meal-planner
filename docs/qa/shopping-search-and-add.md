@@ -61,7 +61,9 @@ remains on her earlier release. Private active-release metadata updated only for
 phone delivery; family API/database unchanged. HTTPS /v1/health returned ok.
 Completed owned build job removed; prior artifacts retained.
 
-Physical acceptance of the above checklist is still pending Felipe's review.
+Felipe accepted the current Shopping search behavior on November 4: "that works
+for now. Lets keep it." Keep it in this release. This general acceptance does not
+claim individual completion of every checklist case above.
 The new Release also carries the separately validated entry-heading repair;
 first-use/auth physical review remains pending without resetting family state.
 No push or merge performed.
