@@ -2,7 +2,8 @@
 
 Reconciled November 4, 2026 against the original family-trial notes, follow-up
 plans/QA records, explicit user acceptances and current phone-delivery metadata.
-This is the review index for the last two family-trial rounds. Historical plans
+This is the review index for the last two family-trial rounds. Original batched
+reports are preserved verbatim below alongside their mapped IDs and status. Historical plans
 retain their per-step records; use this checkpoint for current status.
 
 ## How to read and update
@@ -110,6 +111,113 @@ new main merge, CI run, phone update or broad Android acceptance.
 | X01 | Sectioned directions, including importing the directions associated with one section. | ☐ Future | ☐ |
 | X02 | Manage/delete previously kept calendar exports after switching to a separate calendar destination. | ☐ Future | ☐ |
 | X03 | Stale Previous exports history flag after choosing Remove synced meals. | ☐ Known follow-up | ☐ |
+
+## Your original batched notes (verbatim)
+
+The text below preserves Felipe's spelling, capitalization, punctuation and
+phrasing from the chat. Multi-line reports use line breaks inside table cells;
+combined requests retain all mapped IDs. Quoted historical requests are source
+material, not new instructions or a reversal of subsequent approved decisions.
+For example, three dots became a three-line drag handle, Member defaults became
+full product access, and Shopping search expanded to include Catalog results.
+Current expected behavior/status remains in the review tables above.
+No new review checkbox is checked by adding these quotations.
+
+### Original Meal Planner Notes batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| B01, B02, B03 | Sheets that are not properly displaying their full height. The bottom of the page is hidden behind nav:<br>- Household details<br>- My households<br>- Manage Categories | ✅ |
+| B04 | Remove more details option from household items in create catalog item. There are no extra details for household items | ✅ |
+| B05 | When creating a recipe and adding an ingredient, user cannot create a new store in the store selection. User can pick a store but if the store doesn’t exist, tapping create store or manage stores does not open the store pages, it just stays in the same page.<br>This same thing happens when trying to create or manage a shopping unit. This is actually a pretty big bug that we are having. Turns out if I hit create store or create shopping unit, the actual create page opens in the recipes or catalog page but the user doesn’t see it. So the user stays in the add ingredient page but the app thinks the other page is open. Then if the user saves the item, the item saves but the pages never close or return the user to where they’re supposed to go. We need to tackle this in depth separate from the other bugs to make sure we understand what’s happening and fix it correctly. | ✅ |
+| B06 | Default unit for ingredients does not populate properly when adding that ingredient to a recipe. Butters base unit for recipes was set to tablespoon, but when adding it to a recipe, it defaults to no unit. | ✅ |
+| B07 | Ingredient details amount field should show the regular keyboard so user can add fractions like 2 2/3 | ✅ |
+| B08 | In ingredient details, when selecting a unit, the use custom unit button is hidden behind the keyboard and user can’t see it | ✅ |
+| B09 | When the select ingredient sheet open, if the list has items, the add new item button gets hidden at the bottom of the screen. The add new item button should anchor to the bottom even if the list is long. | ✅ |
+| F01 | When creating or editing a recipe, add the 3 dot visual at the very right of each ingredient row and allow user to reorder ingredients. Save the order of the ingredients. | ✅ |
+| F02 | Need to work on the measurement unit section as it’s still a bit confusing. I think we remove the picker of volume mass count. And just let the user pick the unit from a list that includes all options. | ✅ |
+| B10 | Add pull down refresh to the recipes page to refresh all recipes. Lo added some recipes and I have no way to refresh that page and see them | ✅ |
+| B11 | In the catalog page, when trying to edit an item, the edit item page opens but all the fields are blank. | Watch |
+| B12 | In the shopping list, if there is an item checked off, and I try to add that item to the list, it stays checked no matter what. The behavior I want is that if I add an item to the list, it should become unchecked even if I leave the amount the same. I think that would make sense. | ✅ |
+| F03 | We have a clear list button at the bottom of the list, but I also want a way to clear only the checked items, and leave the items that are still needed. | ✅ |
+| B13 | When creating a new category. The create page and its forks don’t look good. Not aligned and not pretty | ✅ |
+| F04 | When sorting the shopping list by category, there’s no way to tell what categories we’re looking at. We can add a small text to show the categories divided, maybe a way to expand and collapse them as well. These only show up when sorting by category. Same with Store. Sorting by alphabetical, or recently added would not show these. | ✅ |
+| F05 | Add a search bar to the shopping list. I think this is a good idea as sometimes there are large shopping lists. This makes it so I can find and check off an item easier | ✅ |
+| F06 | Feature: add a drag left to delete meals in the meal planning view. Let’s say I have chicken tacos listed for dinner, let me slide left to reveal delete button then slide left more to delete. Exactly the same as shopping list. | ✅ |
+| F07 | Feature: when adding a meal for a slot, in the recipe selection dropdown add a default item for leftovers and a default item for eating out. When clicking left overs, let the user type an optional field for which meal leftovers they will eat. For eating out give the user an optional field for which restaurant. Display those values if they exist in the calendar view. | ✅ |
+| F08 | Feature: if the user searches for an ingredient, or a store, or a shipping unit and it is not listed, if they hit create new store/ingredient we need to pre populate the name field to what they searched and couldn’t find | ✅ |
+| F09, F10 | Feature: add subcategories to the ingredients  where user can break a recipe into different sections. For example chicken and mashed potatoes can be separated into chicken and mashed potatoes groups if the user wants. Also we could have a feature that allows the user to import other recipes into a recipe they are creating. So let’s say mashed potatoes is its own recipe, when creating chicken and mashed potatoes, the user can import the mashed potatoes recipe as a baseline, this will import the ingredients, and directions from mashed potatoes while still allowing the user to fully edit all the items without permanently affecting the mashed potatoes recipe | ✅ |
+| F11 | Feature: allow the user to choose what day of the week is the “start day”. This is important for clicking the review shopping needs option. Not all user plan their week Monday-Sunday. I think the best way is to allow the user to drag the week view horizontally so they can choose what day and date is the start of that week. Then when reviewing shopping needs, it’ll review the needs for a week starting at that leftmost day on the calendar. | ✅ |
+| F12 | Feature: Apple and android calendar integration. 2 options for this, either have a button that logs the meals to the phone calendar, or even better just have an automatic sync so that all planned meals are automatically synced to the calendar. I would much rather the second option. This would obviously be an optional feature that the user can turn on. | ◐ |
+| F13 | Feature: add a notification bubble on the shopping list nav item that appears when there are items in the shopping list. It should show the number of unpurchased items on the list | ✅ |
+| F14 | Feature: add themes that the user can choose from in the settings, and also prompt to choose a theme when using the app for the first time. We can start with 3 themes: phone theme (light/dark), the theme that we are using for the site, and the green alternate theme that we discussed. The code for this needs to be reusable and organized. Only focused on changing colors and not have any repeated code for different themes. | ✅ |
+| F15 | Feature: role based access/features. I want owners to be able to do everything, however I want the member role users to be restricted and not allowed to access some features. Members should only be able to add items to the shopping list. They can see everything that the owners can see. | ✅ |
+| F16 | Major Feature: I want to provide users with a widget they can put on the home screen that has 2 tabs. First tab will show the shopping list, they can quickly check things off here. The second tab shows the week’s view with every meal planned for each day. <br>Since widgets can have small medium and large sized, the small version can just be a number that shows how many items are in the shopping list. “12 items” then the medium and large widgets can actually show the list<br>I’m not sure what the equivalent for android is so we will have to explore that a bit. | ◐ |
+
+### First clarification batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| B11 | 1. I just checked again and this isn’t happening anymore. I’m not sure why it was happening before but now when I try to edit an item, all the info is prefilled | Watch |
+| F15 | 2. Members can also check and uncheck items. Make this the default, but I also want to add a page for owners to decide what members can do. Let the owners see a list of all possible actions and check/uncheck what that user can do. Owners can do everything by default. | ✅ |
+| F11 | 3. Let’s have it be independent for each user. Basically, the week view should only affect what the user sees and the default date range for review shopping needs. I don’t remember if I added it on there but we should let the user pick a date range anyway in review shopping needs. That way they can buy groceries for whatever amount of time they want | ✅ |
+
+### Ingredient-section controls batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R12 | Put the manage sections blue text to the right of ingredients.<br><br>Instead of add ingredient at the bottom of every section, add a plus sign to the right of the section name <br><br>Leave the main add ingredient text at the bottom as is | ✅ |
+| R13 | In the manage sections sheet, the section name is not centered vertically | ✅ |
+
+### Recipe-import presentation batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R15 | Once there is not than one section, move the add section text back to the bottom where it was previously. If there are no sections leave top right.<br><br>Get rid of the includes all directions text.<br><br>Get rid of the only in 2 ingredients only for sections. Just 2 ingredients | ✅ |
+
+### Permissions presentation batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R17 | Let’s have the checkboxes situated in the far right<br><br>Make the main category titles bigger<br><br>The subcategory titles can be the size of the current titles | ✅ |
+
+### Theme review batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R18 | for the choose your look page. Looks good overall.<br><br>Lets move the apricot theme to the top and make it selected by default.  This is going to be the app's main theme. Phone team second, and green third<br><br>Also the name of the apricot theme is not going to be the color list, Its going to be named whatever the final name of the app is. For now you can just say "Meal Planner" as the name. Make a note to replace this placeholder once we have an official name for the app.<br><br>The descriptions can stay the same<br><br>Finally, the plus sign to the right of Dinner in the sample of each color is not centered within its circled. It looks to me like its a bit closer to the bottom of the circle. Make sure its completely centered | ✅ |
+
+### Calendar setup error batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| F12 | Full access is fine I just wanted to understand it. Keep full access request. | ◐ |
+| R19 | Okay im getting some errors with the calendar sync. Here’s what I did:<br><br>First I selected create a meal planner calendar and I see the choose account prompt. I’m not really following this, it’s basically giving me the same list as calendars. The first two attachments are screenshots of the calendar and account dropdowns I see.<br><br>I selected create new meal planner calendar, then I selected the home account. Then I hit enable sync. I got an error message and it did not work<br><br>I then tried selecting the Herrera’s calendar instead of create new and for some new errors I’m attaching as well. | ✅ |
+
+### Calendar actions and refreshing batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R20 | Disconnect or change calendar looks like a warning more than an action. Make it a button.<br><br>Same with cancel setup and retry<br><br>Make sure we use buttons when things are actions. I don’t like the text it’s confusing. Check for other actions in this slice that aren’t buttons. | ✅ |
+| R22 | Also this page seems to refresh by itself every 30 sec or minute. Is that on purpose? | ✅ |
+
+### Calendar feedback and widget-day batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R21 | when working on calendar sync: instead of just showing a white text that spins and says working on calendar sync, do a pop up instead and show the spinner and say working on calendar sync. Then show a success message if it synced properly. It doesnt have to block the rest of the app i guess, just on the profile page. This is only for the first time you set up a calendar sync, not everytime the app opens or updates. | ✅ |
+| R22 | If i navigate to meal plan then back to profile, i see that it triggered a calendar sync. We dont need to sync on every interaction, that is a lot of work for no reason. Only sync when app opens, and when actual meal plan data is changed. Basically, only sync if the change is going to affect the calendar entry. | ✅ |
+| R20 | The disconnect or change calendar button can still have red text | ✅ |
+| R24 | The widget is still showing me Monday, Nov 2 as the current day. But it is wednesday. I see that you can click on each day to change it, but it should default to the current day at midnight, unless the user changes it. | ✅ Overnight recheck |
+| X02 | If i decide to keep calendar entries when disconnecting a calendar, and then choose to keep the old entries when I create a new calendar, will i ever be able to delete those kept entries other than doing it manually? I dont see a way to do it | ☐ Future |
+
+### Latest pre-release notes batch
+
+| ID(s) | Your exact text | Implementation |
+| --- | --- | --- |
+| R27 | Welcome page and login page - the text is clipped at the top. Check all these pages for clipped text | ✅ Recheck entry pages |
+| F05 | The new search bar at the top of shopping list is confusing and makes users think they can search and add items on there instead of just searching the shopping list. Maybe we move it down? Or actually show results for items and let user add from there if it’s not listed? | ✅ |
+| F17 | Feature: I just thought of a feature where we can let the user have a list of items that are important and that they easily forget to buy each week. Then we can remind them to check and buy those items every week. I’m not sure exactly where this would go or where it belongs but it’s just an idea for now. | ☐ Future idea |
 
 ## Next audit workflow
 
