@@ -404,6 +404,27 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(2);
   });
 
+  it('adds a tapped recipe only once while a request is pending and supports retry after failure', async () => {
+    const pending = deferred<{ entry: MealPlanEntry }>();
+    mockedApi.createMealPlanEntry.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ entry: planned('retry-recipe', 'dinner') });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await waitForLoadedPlan();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
+    const add = await screen.findByRole('button', { name: 'Add Soup' });
+    await fireEvent.press(add);
+    await fireEvent.press(add);
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(1);
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, {
+      planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-soup',
+    });
+    await act(async () => { pending.reject(new Error('offline')); });
+    await screen.findByText('We couldn’t add this meal. Please try again.');
+    expect(rendered.getPathname()).toBe('/plan/sheet/add');
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry adding meal' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/plan'));
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(2);
+  });
+
   it('does not navigate away from a new page when a dismissed quick-add finishes late', async () => {
     const pending = deferred<{ entry: MealPlanEntry }>();
     mockedApi.createMealPlanEntry.mockReturnValueOnce(pending.promise);
@@ -418,7 +439,7 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(1);
   });
 
-  it('starts at Plan, stacks a day picker, preserves the add draft, and returns from recipe creation to the same sheet', async () => {
+  it('prefills a searched recipe name and automatically adds the created recipe to the retained day and slot', async () => {
     const withNewEntry: MealPlanWeek = { ...emptyWeek(), entries: [{
       id: 'entry-new', planned_for: '2026-10-06', meal_slot: 'dinner', recipe_id: 'recipe-new', edit_revision: 1,
       recipe_name: 'New Household Soup', cover_kind: 'initials', cover_emoji: null, ingredient_count: 1,
@@ -439,7 +460,7 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.mealPlan).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
-    await screen.findByRole('radio', { name: /Soup/u });
+    await screen.findByRole('button', { name: 'Add Soup' });
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
     await fireEvent.press(screen.getByRole('button', { name: 'Monday, October 5' }));
     expect(await screen.findByText('Choose a day')).toBeTruthy();
@@ -447,8 +468,10 @@ describe('meal planning through the Expo Router', () => {
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
     expect(screen.getByText('Tuesday, October 6')).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    await fireEvent.changeText(within(screen.getByTestId('meal-plan-add-sheet')).getByLabelText('Search recipes'), 'New Household Soup');
     await fireEvent.press(screen.getByRole('button', { name: 'Create a new recipe' }));
     expect(await screen.findByLabelText('Recipe name')).toBeTruthy();
+    expect(screen.getByLabelText('Recipe name').props.value).toBe('New Household Soup');
     expect(rendered.getPathname()).toBe('/plan/recipe-create');
     await fireEvent.changeText(screen.getByLabelText('Recipe name'), 'New Household Soup');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Add ingredient' })[0]);
@@ -458,12 +481,6 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.changeText(await screen.findByLabelText('Ingredient amount'), '1');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Add ingredient' })[0]);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('radio', { name: /New Household Soup/u })).toBeTruthy();
-    expect(rendered.getPathname()).toBe('/plan/sheet/add');
-    expect(screen.getByText('Tuesday, October 6')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Dinner' }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByRole('radio', { name: /New Household Soup/u }).props.accessibilityState.selected).toBe(true);
-    await fireEvent.press(screen.getByRole('button', { name: 'Add meal' }));
     await waitFor(() => expect(mockedApi.createMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, {
       planned_for: '2026-10-06', meal_slot: 'dinner', recipe_id: 'recipe-new',
     }));
@@ -800,14 +817,13 @@ describe('meal planning through the Expo Router', () => {
     await screen.findByText('Plan');
     await waitForLoadedPlan();
     await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
-    await screen.findByRole('radio', { name: /Soup/u });
-    await fireEvent.press(screen.getByRole('radio', { name: /Soup/u }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Add meal' }));
+    await screen.findByRole('button', { name: 'Add Soup' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Soup' }));
 
     expect(await screen.findByText('That day and meal already has a planned recipe.')).toBeTruthy();
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
-    expect(screen.getByRole('radio', { name: /Soup/u }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByRole('button', { name: 'Add meal' }).props.accessibilityState?.disabled).not.toBe(true);
+    expect(screen.getByRole('button', { name: 'Add Soup' }).props.accessibilityState.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Retry adding meal' }).props.accessibilityState?.disabled).not.toBe(true);
   });
 
   it('keeps Edit meal open with a safe error when saving fails', async () => {

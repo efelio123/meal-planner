@@ -14,6 +14,7 @@ import { KeyboardAwareSheet } from '@/components/keyboard-aware-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { DisclosureChevron, visualStyles } from '@/components/visual-roles';
 import { useNativeSheetFlow } from '@/features/native-sheets/native-sheet-context';
+import { namePrefillParams, namePrefillScope } from '@/features/catalog/catalog-name-prefill';
 import { RecipeCover } from '@/features/recipes/recipe-cover';
 import { useHouseholdState } from '@/hooks/use-household-state';
 import { useTheme } from '@/hooks/use-theme';
@@ -97,7 +98,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
   const mountedScope = useRef(expectedScope);
   const latestContextScope = useRef(scope);
   useLayoutEffect(() => { mountedScope.current = expectedScope; latestContextScope.current = context.scope; }, [context.scope, expectedScope]);
-  const isCurrent = () => mountedScope.current === expectedScope && latestContextScope.current === expectedScope && selectedHousehold?.id === householdId;
+  const isCurrent = useCallback(() => mountedScope.current === expectedScope && latestContextScope.current === expectedScope && selectedHousehold?.id === householdId, [expectedScope, householdId, selectedHousehold?.id]);
   const filtered = useMemo(() => recipes.filter((recipe) => recipe.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query, recipes]);
 
   useEffect(() => {
@@ -118,17 +119,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [householdId, version]);
 
-  useFocusEffect(useCallback(() => {
-    const createdRecipe = context.recipeCreateResultForSheet(sheetId);
-    if (!createdRecipe || pendingRecipeCreate.current === null) return undefined;
-    const selection = pendingRecipeCreate.current;
-    pendingRecipeCreate.current = null;
-    if (!selectionIsCurrent(selection)) return undefined;
-    setRecipes((current) => current.some((recipe) => recipe.id === createdRecipe.id) ? current : [...current, createdRecipe]);
-    selectRecipe(createdRecipe.id);
-    setQuery('');
-    return undefined;
-  }, [context, selectRecipe, selectionIsCurrent, sheetId]));
+
 
   const openDay = () => {
     if (savingRequest.current) return;
@@ -143,9 +134,9 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
     pendingRecipeCreate.current = captureSelection();
     context.beginRecipeCreate({ scope, sheetId, plannedFor: draft.plannedFor, mealSlot: draft.mealSlot, windowStart });
     Keyboard.dismiss();
-    router.push('/(app)/(tabs)/plan/recipe-create' as never);
+    router.push({ pathname: '/(app)/(tabs)/plan/recipe-create', params: namePrefillParams(query, namePrefillScope(userId, sessionId, householdId)) } as never);
   };
-  const submit = async (selectedChoice: MealChoice = choice) => {
+  const submit = useCallback(async (selectedChoice: MealChoice = choice) => {
     if (!canNow('plan.add')) return;
     if (!validMealChoice(selectedChoice) || savingRequest.current || !isCurrent() || !mountedSheet.current || latestPathname.current !== pathname) return;
     savingRequest.current = true;
@@ -153,7 +144,20 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
     try { await onSave({ ...draft, choice: selectedChoice }); if (isCurrent() && mountedSheet.current && latestPathname.current === pathname) router.back(); }
     catch (reason) { if (isCurrent() && mountedSheet.current && latestPathname.current === pathname) setActionError(reason instanceof ApiError ? reason.message : 'We couldn’t add this meal. Please try again.'); }
     finally { savingRequest.current = false; if (isCurrent() && mountedSheet.current && latestPathname.current === pathname) setSaving(false); }
-  };
+  }, [canNow, choice, draft, isCurrent, onSave, pathname, router]);
+
+  useFocusEffect(useCallback(() => {
+    const createdRecipe = context.recipeCreateResultForSheet(sheetId);
+    if (!createdRecipe || pendingRecipeCreate.current === null) return undefined;
+    const selection = pendingRecipeCreate.current;
+    pendingRecipeCreate.current = null;
+    if (!selectionIsCurrent(selection)) return undefined;
+    setRecipes((current) => current.some((recipe) => recipe.id === createdRecipe.id) ? current : [...current, createdRecipe]);
+    selectRecipe(createdRecipe.id);
+    setQuery('');
+    void submit({ kind: 'recipe', recipeId: createdRecipe.id });
+    return undefined;
+  }, [context, selectRecipe, selectionIsCurrent, sheetId, submit]));
 
   // Keep the header and footer as native siblings of the scrolling content.
   // iOS form sheets can otherwise resize the flattened ScrollView to the full
@@ -161,7 +165,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
   return <KeyboardAwareSheet testID="meal-plan-add-sheet" style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
     <Header title="Add meal" onCancel={() => { context.clearRecipeCreate(); router.back(); }} />
     <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}><PermissionNotice allowed={allowed} />
-      <ThemedText themeColor="textSecondary">Plan a recipe, leftovers, or eating out for your household.</ThemedText>
+      <ThemedText themeColor="textSecondary">Tap a recipe, leftovers, or eating out to add it to this day and meal.</ThemedText>
       <ThemedText style={styles.label}>Day</ThemedText>
       <Pressable accessibilityRole="button" accessibilityLabel={dateLabel(draft.plannedFor)} disabled={!allowed || saving} onPress={openDay} style={[styles.selector, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <SymbolView name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} size={20} tintColor={theme.textSecondary} />
@@ -173,7 +177,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
           <ThemedText themeColor={draft.mealSlot === slot.id ? 'link' : undefined} style={styles.segmentText}>{slot.label}</ThemedText>
         </Pressable>)}
       </View>
-      <SpecialMealOptions immediate choice={choice} onSelect={(kind) => { void submit({ kind, detail: '' }); }} onDetail={changeDetail} disabled={!allowed || saving} />
+      <SpecialMealOptions immediate choice={choice} onSelect={(kind) => { selectType(kind); void submit({ kind, detail: '' }); }} onDetail={changeDetail} disabled={!allowed || saving} />
       <View style={styles.sectionHeading}><ThemedText accessibilityRole="header" style={styles.label}>Recipe</ThemedText><ThemedText themeColor="textSecondary">{recipes.length} household recipes</ThemedText></View>
       <View style={[styles.searchRow, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
         <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={19} tintColor={theme.textSecondary} />
@@ -181,7 +185,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
       </View>
       {loading ? <ActivityIndicator accessibilityLabel="Loading recipes" color={theme.activity} /> : null}
       {recipeLoadError ? <View style={styles.errorBlock}><ThemedText accessibilityRole="alert" themeColor="error">{recipeLoadError}</ThemedText><PrimaryButton onPress={() => { setRecipeLoadError(null); setLoading(true); setVersion((value) => value + 1); }} title="Retry" /></View> : null}
-      {!recipeLoadError ? <View style={[styles.recipeList, { backgroundColor: theme.surface, borderColor: theme.border }]}>{filtered.map((recipe, index) => <Pressable key={recipe.id} accessibilityRole="radio" disabled={!allowed || saving} accessibilityState={{ selected: recipeId === recipe.id, disabled: saving }} onPress={() => { setActionError(null); selectRecipe(recipe.id); }} style={[styles.recipeRow, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }, recipeId === recipe.id && { backgroundColor: theme.surfaceSelected }]}>
+      {!recipeLoadError ? <View style={[styles.recipeList, { backgroundColor: theme.surface, borderColor: theme.border }]}>{filtered.map((recipe, index) => <Pressable key={recipe.id} accessibilityRole="button" accessibilityLabel={`Add ${recipe.name}`} disabled={!allowed || saving} accessibilityState={{ disabled: !allowed || saving, busy: saving && recipeId === recipe.id }} onPress={() => { setActionError(null); selectRecipe(recipe.id); void submit({ kind: 'recipe', recipeId: recipe.id }); }} style={[styles.recipeRow, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }, recipeId === recipe.id && { backgroundColor: theme.surfaceSelected }]}>
         <RecipeCover recipe={recipe} size="row" />
         <View style={styles.recipeInfo}><ThemedText numberOfLines={1} style={styles.recipeName}>{recipe.name}</ThemedText><ThemedText themeColor="textSecondary">{recipe.ingredient_count} ingredients</ThemedText></View>
         {recipeId === recipe.id ? <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }} size={22} tintColor={theme.primary} /> : null}
@@ -191,10 +195,10 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
         <SymbolView name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={22} tintColor={theme.link} /><ThemedText themeColor="link" style={styles.flexText}>Create a new recipe</ThemedText><DisclosureChevron variant="action" />
       </Pressable>
     </ScrollView>
-    <View collapsable={false} style={[styles.footer, { borderTopColor: theme.border }]}>
-      {actionError ? <ThemedText accessibilityRole="alert" themeColor="error">{actionError}</ThemedText> : null}
-      <PermissionGate action={'plan.add'}><PrimaryButton disabled={!allowed || !validMealChoice(choice) || saving || (choice.kind === 'recipe' && loading)} onPress={() => void submit()} title={saving ? 'Adding…' : 'Add meal'} /></PermissionGate>
-    </View>
+    {saving || actionError ? <View collapsable={false} style={[styles.footer, { borderTopColor: theme.border }]}>
+      {saving ? <ActivityIndicator accessibilityLabel="Adding meal" color={theme.activity} /> : null}
+      {actionError ? <><ThemedText accessibilityRole="alert" themeColor="error">{actionError}</ThemedText><PermissionGate action="plan.add"><PrimaryButton disabled={!allowed || !validMealChoice(choice) || saving} onPress={() => void submit()} title="Retry adding meal" /></PermissionGate></> : null}
+    </View> : null}
   </KeyboardAwareSheet>;
 }
 

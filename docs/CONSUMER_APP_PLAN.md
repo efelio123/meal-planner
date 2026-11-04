@@ -56,6 +56,16 @@ The Mac Mini deployment should remain the functioning family dashboard and a dev
 
 ## Current consumer-app progress (November 1, 2026)
 
+November 4 recipe/Catalog review follow-up: Felipe directly authorizes local
+implementation of shared Catalog detail/edit access from ingredient sheets,
+clearer Category editing, immediate recipe add in Plan and scoped recipe-name
+prefill from Plan search. B08 is reopened (custom-unit action hidden during unit
+search); its local repair awaits phone geometry acceptance. B07's decimal keypad
+with / and Space controls is an explicitly reversible trial. B11 is closed by
+Felipe's retest. See `docs/plans/recipe-catalog-review-fixes.md` and
+`docs/qa/recipe-catalog-review-fixes.md`. No API/schema/dependency or installed
+family phone changes in this batch.
+
 November 4 Android family extension: Felipe requests the current app/widgets on
 his father's Galaxy S26 (Android 17). The first signed consumer release installs
 but exposes R8-stripped WorkManager/Glance constructors. A focused Android-only

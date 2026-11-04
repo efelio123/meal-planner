@@ -3,10 +3,10 @@ import { PermissionNotice } from '@/features/household-permissions/permission-no
 import type { PermissionAction } from '@/lib/household-permissions';
 import { PermissionGate } from '@/features/household-permissions/permission-gate';
 import type { RecipeSectionDraft } from './recipe-sections';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { EmojiInput, PrimaryButton, ThemedInput } from '@/components/themed-controls';
 import { KeyboardAwareSheet } from '@/components/keyboard-aware-sheet';
@@ -21,6 +21,8 @@ import { useNativeSheetFlow } from '@/features/native-sheets/native-sheet-contex
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError, api, type CatalogItem, type CatalogUnits, type GetToken } from '@/lib/api';
 import { RecipeCover } from './recipe-cover';
+import { IngredientAmountInput } from './ingredient-amount-input';
+import { useCatalogContext } from '@/features/catalog/catalog-context';
 import { RecipeKeyboardSafeSheet } from './recipe-keyboard-safe-sheet';
 import { isValidRecipeAmount, type RecipeIngredientDraft, type RecipeDraft } from './recipe-form-utils';
 
@@ -117,7 +119,7 @@ export function RecipeFoodSheet({ householdId, requiredPermission, expectedFlowS
   </KeyboardAwareSheet>;
 }
 
-export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, returnToSearch, householdId, requiredPermission, expectedFlowScope, getToken, isCurrent, initialUnits, unitSheetRoute, sectionSheetRoute, sections = [], onSave }: {
+export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, returnToSearch, householdId, requiredPermission, expectedFlowScope, getToken, isCurrent, initialUnits, unitSheetRoute, sectionSheetRoute, catalogItemRoute, sections = [], onSave }: {
   food: RecipeFoodChoice;
   initialDraft: RecipeIngredientDraft;
   existingKey: string | null;
@@ -131,6 +133,7 @@ export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, 
   unitSheetRoute: string;
   sections?: RecipeSectionDraft[];
   sectionSheetRoute?: string;
+  catalogItemRoute?: string;
   onSave: (draft: RecipeIngredientDraft, key: string | null) => boolean | void;
 }) {
   const theme = useTheme();
@@ -139,6 +142,33 @@ export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, 
   const router = useRouter();
   const flow = useNativeSheetFlow();
   const [draft, setDraft] = useState(initialDraft);
+  const { revision: catalogRevision } = useCatalogContext();
+  const [currentFood, setCurrentFood] = useState(food);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const catalogRefreshKey = `${catalogRevision}:${catalogRetry}`;
+  const appliedCatalogRefresh = useRef(catalogRefreshKey);
+  useFocusEffect(useCallback(() => {
+    if (appliedCatalogRefresh.current === catalogRefreshKey) return;
+    let active = true;
+    void api.catalogItem(getToken, householdId, food.id).then(({ item }) => {
+      if (!active || !isCurrent() || flow.scope !== expectedFlowScope) return;
+      if (item.household_id !== householdId || item.item_type !== 'food') {
+        setCatalogUnavailable(true); setCatalogError('This item is no longer available as Food. Go back and choose another ingredient.'); return;
+      }
+      appliedCatalogRefresh.current = catalogRefreshKey;
+      setCurrentFood((current) => ({ ...current, name: item.name }));
+      // Catalog edits update identity/labels, never the user's recipe-specific measurements.
+      setDraft((current) => ({ ...current, catalogItemName: item.name }));
+      setCatalogUnavailable(false); setCatalogError(null);
+    }).catch(() => {
+      if (active && isCurrent() && flow.scope === expectedFlowScope) {
+        setCatalogUnavailable(true); setCatalogError('We couldn’t refresh this Catalog item. Your ingredient draft is kept.');
+      }
+    });
+    return () => { active = false; };
+  }, [catalogRefreshKey, expectedFlowScope, flow.scope, food.id, getToken, householdId, isCurrent]));
   const [units, setUnits] = useState<CatalogUnits | null>(initialUnits);
   const [loadingUnits, setLoadingUnits] = useState(!initialUnits);
   const [unitError, setUnitError] = useState<string | null>(null);
@@ -147,7 +177,7 @@ export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, 
   const submitted = useRef(false);
   const amountError = ingredientAmountError(draft.amount);
   const unitChoices = recipeUnitChoices(units?.recipe_measurement_units ?? []);
-  const saveDisabled = !allowed || Boolean(amountError) || loadingUnits || Boolean(unitError);
+  const saveDisabled = !allowed || catalogUnavailable || Boolean(amountError) || loadingUnits || Boolean(unitError);
 
   useEffect(() => {
     if (initialUnits) return;
@@ -183,9 +213,13 @@ export function RecipeIngredientDetailsSheet({ food, initialDraft, existingKey, 
         <ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>Ingredient details</ThemedText>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: saveDisabled }} disabled={saveDisabled} onPress={save} style={visualStyles.sheetAction}><ThemedText themeColor={saveDisabled ? 'textSecondary' : 'link'} style={visualStyles.sheetActionText}>{existingKey === null ? 'Add' : 'Save'}</ThemedText></Pressable>
       </View>
-        <PermissionNotice allowed={allowed} /><View style={[styles.selectedFoodCard, { backgroundColor: theme.screen }]}><View style={[styles.foodInitial, { backgroundColor: theme.surfaceSelected }]}><ThemedText>{food.name.slice(0, 1).toUpperCase()}</ThemedText></View><View style={styles.foodSummary}><ThemedText style={styles.foodName}>{food.name}</ThemedText><ThemedText themeColor="textSecondary">Food Catalog item</ThemedText></View></View>
+        <PermissionNotice allowed={allowed} /><Pressable accessibilityRole="button" accessibilityLabel={`View ${currentFood.name} in Catalog`} disabled={!catalogItemRoute} onPress={() => {
+          if (!catalogItemRoute || !isCurrent() || flow.scope !== expectedFlowScope) return;
+          Keyboard.dismiss(); router.push({ pathname: `${catalogItemRoute}/${food.id}`, params: {} } as never);
+        }} style={[styles.selectedFoodCard, { backgroundColor: theme.screen }]}><View style={[styles.foodInitial, { backgroundColor: theme.surfaceSelected }]}><ThemedText>{currentFood.name.slice(0, 1).toUpperCase()}</ThemedText></View><View style={styles.foodSummary}><ThemedText style={styles.foodName}>{currentFood.name}</ThemedText><ThemedText themeColor="textSecondary">Food Catalog item</ThemedText></View>{catalogItemRoute ? <DisclosureChevron /> : null}</Pressable>
+        {catalogError ? <View style={styles.errorBlock}><ThemedText accessibilityRole="alert" themeColor="error">{catalogError}</ThemedText><PrimaryButton title="Retry Catalog item" onPress={() => setCatalogRetry((current) => current + 1)} /></View> : null}
         <View style={styles.splitFields}>
-          <View style={styles.field}><ThemedText themeColor="textSecondary">Amount</ThemedText><ThemedInput editable={allowed} accessibilityLabel="Ingredient amount" autoCapitalize="none" autoCorrect={false} keyboardType="default" onChangeText={(amount) => setDraft((current) => ({ ...current, amount }))} placeholder="e.g. 2 or 1/2" value={draft.amount} /></View>
+          <View style={styles.field}><ThemedText themeColor="textSecondary">Amount</ThemedText><IngredientAmountInput editable={allowed} onChangeText={(amount) => setDraft((current) => ({ ...current, amount }))} value={draft.amount} /></View>
           <View style={styles.field}><ChoicePicker label="Unit" choices={unitChoices} searchable selectedId={draft.customUnitLabel ? '__custom__' : draft.unitCode || ''} value={draft.customUnitLabel || draft.unitLabel || 'No unit'} emptyChoiceLabel="No unit" disabled={!allowed || loadingUnits || Boolean(unitError)} onOpen={Keyboard.dismiss} onSelect={(unitCode) => { const choice = units?.recipe_measurement_units.find((unit) => unit.code === unitCode); setDraft((current) => ({ ...current, unitCode, unitLabel: choice?.label ?? '', customUnitLabel: '' })); }} onCustomSelect={(customUnitLabel) => setDraft((current) => ({ ...current, customUnitLabel, unitCode: '', unitLabel: '' }))} sheetRoute={unitSheetRoute} /></View>
         </View>
         {loadingUnits ? <ActivityIndicator accessibilityLabel="Loading recipe units" color={theme.activity} /> : null}

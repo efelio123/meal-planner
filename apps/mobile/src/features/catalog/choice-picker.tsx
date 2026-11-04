@@ -80,12 +80,19 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
       <ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>{customMode ? 'Custom unit' : label}</ThemedText>
       <Pressable accessibilityLabel={`Close ${label} choices`} accessibilityRole="button" onPress={close} style={styles.closeButton}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>{customMode ? 'Back' : 'Done'}</ThemedText></Pressable>
     </View>
-    {customMode ? <ScrollView contentContainerStyle={styles.customEntry} keyboardShouldPersistTaps="handled" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" style={styles.choices}>
-      <ThemedText themeColor="textSecondary">For this ingredient only</ThemedText>
-      <ThemedInput accessibilityLabel="Custom recipe unit" autoFocus maxLength={40} onChangeText={setCustomText} placeholder="e.g. pinch" value={customText} />
-      <PrimaryButton disabled={!customText.trim()} onPress={() => { if (canLeave()) { onCustomSelect?.(customText.trim()); router.back(); } }} title="Use custom unit" />
-    </ScrollView> : <>
+    {customMode ? <>
+      <ScrollView testID="catalog-custom-unit-scroll" contentContainerStyle={styles.customEntry} keyboardShouldPersistTaps="handled" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" style={styles.choices}>
+        <ThemedText themeColor="textSecondary">For this ingredient only</ThemedText>
+        <ThemedInput accessibilityLabel="Custom recipe unit" autoFocus maxLength={40} onChangeText={setCustomText} placeholder="e.g. pinch" value={customText} />
+      </ScrollView>
+      <View collapsable={false} testID="catalog-custom-unit-footer" style={styles.footer}>
+        <PrimaryButton disabled={!customText.trim()} onPress={() => { if (canLeave()) { onCustomSelect?.(customText.trim()); router.back(); } }} title="Use custom unit" />
+      </View>
+    </> : <>
       {searchable ? <ThemedInput ref={searchInput} accessibilityLabel={`Search ${label}`} onChangeText={(value) => { setSearch(value); results.current?.scrollTo({ y: 0, animated: false }); }} placeholder={`Search ${label.toLocaleLowerCase()}`} value={search} returnKeyType="search" /> : null}
+      {onCustomSelect ? <View collapsable={false} testID="catalog-custom-unit-action" style={styles.footer}>
+        <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { backgroundColor: theme.surfaceSelected }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={22} tintColor={theme.link} /><ThemedText themeColor="link">Use custom unit</ThemedText></Pressable>
+      </View> : null}
       <ScrollView ref={results} testID="catalog-choice-scroll" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.list} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled" style={styles.choices}>
         <View style={[styles.choiceCard, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
           {emptyChoiceLabel ? <Pressable accessibilityLabel={emptyChoiceLabel} accessibilityRole="button" accessibilityState={{ selected: !selectedId }} onPress={() => choose('')} style={styles.choice}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'circle.slash', android: 'block', web: 'block' }} size={24} tintColor={theme.textSecondary} /><ThemedText style={styles.choiceLabel}>{emptyChoiceLabel}</ThemedText>{!selectedId ? <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} tintColor={theme.link} /> : null}</Pressable> : null}
@@ -100,8 +107,7 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
           {filtered.length === 0 ? <ThemedText themeColor="textSecondary" style={styles.noChoices}>No matching choices.</ThemedText> : null}
         </View>
       </ScrollView>
-      {onCustomSelect || onCreate || onManage ? <View collapsable={false} testID="catalog-choice-footer" style={styles.footer}>
-      {onCustomSelect ? <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { backgroundColor: theme.surfaceSelected }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={22} tintColor={theme.link} /><ThemedText themeColor="link">Use custom unit</ThemedText></Pressable> : null}
+      {onCreate || onManage ? <View collapsable={false} testID="catalog-choice-footer" style={styles.footer}>
       {onCreate || onManage ? <View style={[styles.actions, { borderColor: theme.surfaceSelected, backgroundColor: theme.surfaceSelected }]}>
         {onCreate ? <Pressable accessibilityLabel={createActionLabel} accessibilityRole="button" onPress={() => runRouteAction(() => onCreate(search.trim()))} style={styles.action}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={26} tintColor={theme.link} /><ThemedText themeColor="link">{createActionLabel}</ThemedText></Pressable> : null}
         {onManage ? <Pressable accessibilityLabel={manageActionLabel} accessibilityRole="button" onPress={() => runRouteAction(onManage)} style={[styles.action, { borderTopColor: theme.border }]}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'gearshape', android: 'settings', web: 'settings' }} size={26} tintColor={theme.link} /><ThemedText themeColor="link">{manageActionLabel}</ThemedText></Pressable> : null}
@@ -164,7 +170,7 @@ export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCr
         onManage={onManage}
         onCustomSelect={onCustomSelect}
       />,
-      { direct: true, detents: sheetDetents ?? (choices.length <= 3 ? [0.38, 0.76] : [0.58, 0.94]), ...(sheetInitialDetentIndex === undefined ? {} : { initialDetent: sheetInitialDetentIndex }) },
+      { direct: true, detents: sheetDetents ?? (onCustomSelect || choices.length > 3 ? [0.58, 0.94] : [0.38, 0.76]), ...((sheetInitialDetentIndex !== undefined || onCustomSelect) ? { initialDetent: sheetInitialDetentIndex ?? 1 } : {}) },
     );
     router.push({ pathname: sheetRoute ?? '/native-sheet/[sheetId]', params: { sheetId } } as never);
   };

@@ -17,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { dragGrabFeedback } from '@/lib/haptics';
 import { ApiError, api, type CatalogUnits, type GetToken, type Recipe, type RecipeInput, type RecipeUpdateInput } from '@/lib/api';
 import { useNativeSheetFlow } from '@/features/native-sheets/native-sheet-context';
-import { namePrefillParams, namePrefillScope } from '@/features/catalog/catalog-name-prefill';
+import { initialCreateName, namePrefillParams, namePrefillScope, type NamePrefillParams } from '@/features/catalog/catalog-name-prefill';
 import { recipeDraftFingerprint } from './recipe-draft-fingerprint';
 import { useRecipeLeaveGuard } from './recipe-leave-guard';
 import { RecipeSectionNameSheet, RecipeSectionsSheet } from './recipe-section-sheets';
@@ -43,7 +43,8 @@ function amountError(value: string) {
 }
 
 export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'recipes' | 'plan' }) {
-  const { recipeId } = useLocalSearchParams<{ recipeId?: string }>();
+  const params = useLocalSearchParams<NamePrefillParams & { recipeId?: string }>();
+  const { recipeId } = params;
   const editing = typeof recipeId === 'string' && recipeId.length > 0;
   const { can, canNow } = useHouseholdAccess();
   const permission = editing ? 'recipes.edit' : 'recipes.create';
@@ -68,7 +69,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
   const createRequestId = useRef(newCreateRequestId());
   const pendingSave = useRef<SavePayload | null>(null);
   const pendingUpdateBase = useRef<number | null>(null);
-  const [draft, setDraft] = useState<RecipeDraft>(newRecipeDraft);
+  const [draft, setDraft] = useState<RecipeDraft>(() => ({ ...newRecipeDraft(), name: initialCreateName(params, namePrefillScope(userId, sessionId, householdId), editing) }));
   const [ingredients, setIngredients] = useState<RecipeIngredientDraft[]>([]);
   const ingredientsRef = useRef(ingredients);
   const draftRef = useRef(draft);
@@ -466,6 +467,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
         initialDraft={initialDraft}
         sections={sectionsRef.current}
         sectionSheetRoute={`${editorRouteBase}/sheet/sections`}
+        catalogItemRoute={`${editorRouteBase}/ingredient-catalog/item`}
         existingKey={key}
         returnToSearch={returnToSearch}
         householdId={householdId!}

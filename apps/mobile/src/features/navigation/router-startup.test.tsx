@@ -2372,7 +2372,7 @@ describe('signed-in startup routing', () => {
     await waitFor(() => expect(api.deleteCatalogCategory).toHaveBeenCalledWith(expect.any(Function), 'household-a', 'dairy', 3));
   });
 
-  it('aligns the category name, type, and active-item count to a shared trailing inset', async () => {
+  it('shows a bordered editable category name and trailing read-only type and item count', async () => {
     const category = { id: 'dairy', item_type: 'food' as const, name: 'Dairy', emoji: '🧀', active_item_count: 3, created_at: '', updated_at: '' };
     jest.mocked(api.catalogCategories).mockResolvedValue({ categories: [category] });
     const renderResult = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
@@ -2385,7 +2385,8 @@ describe('signed-in startup routing', () => {
     const nameStyle = StyleSheet.flatten((await screen.findByLabelText('category name')).props.style);
     const typeStyle = StyleSheet.flatten(screen.getByTestId('category-type-value').props.style);
     const countStyle = StyleSheet.flatten(screen.getByTestId('category-item-count').props.style);
-    expect(nameStyle).toEqual(expect.objectContaining({ flex: 1, paddingHorizontal: 0, textAlign: 'right' }));
+    expect(nameStyle).toEqual(expect.objectContaining({ borderWidth: 1, padding: 12 }));
+    expect(screen.getByText('Type (cannot be changed)')).toBeTruthy();
     expect(typeStyle).toEqual(expect.objectContaining({ alignItems: 'flex-end', flex: 1 }));
     expect(countStyle).toEqual(expect.objectContaining({ textAlign: 'right' }));
     expect(screen.getByRole('button', { name: 'Emoji: 🧀' })).toBeTruthy();

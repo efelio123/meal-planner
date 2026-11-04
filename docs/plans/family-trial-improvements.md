@@ -5,13 +5,16 @@ Current review index (November 4, 2026): see
 fixes and the new unchecked user-review column. That index reconciles the two
 family-trial rounds and supersedes stale current-status statements below while
 preserving the historical implementation/validation record. All confirmed
-original bugs are implemented; B11 remains on watch. F01-F11 and F13-F15 are
+original bugs were implemented; B08 is reopened November 4 and its local repair
+awaits phone review. B11 is closed by Felipe’s explicit retest. See
+`recipe-catalog-review-fixes.md` for the current directly authorized review batch. F01-F11 and F13-F15 are
 implemented. Apple Calendar/widgets are accepted; Android code is implemented,
 with Samsung sign-in/family/widget setup and calendar device acceptance pending.
 F17 weekly essentials, sectioned directions and historical kept-calendar cleanup
 remain future work; the stale exports-history flag remains a known follow-up.
 Recent UI refinements are on Felipe's latest build; Loryn still needs the newer
-follow-ups. No item in the new audit is marked user-retested yet.
+follow-ups. B11 alone is marked user-retested in the new audit; new local fixes
+retain unchecked acceptance cells.
 
 
 Current checkpoint — November 1, 2026: the original confirmed bug fixes and

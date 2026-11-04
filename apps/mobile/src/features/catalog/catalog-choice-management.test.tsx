@@ -20,7 +20,7 @@ jest.mock('expo-router', () => {
   const passthrough = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
   return {
     Link: passthrough,
-    Stack: { Screen: () => null, Toolbar: Object.assign(passthrough, { Button: passthrough }) },
+    Stack: { Screen: () => null, Toolbar: Object.assign(passthrough, { Button: () => null }) },
     useLocalSearchParams: () => mockParams,
     useNavigation: () => ({ setOptions: mockSetOptions }),
     useRouter: () => ({ back: mockBack, push: mockPush }),
@@ -97,13 +97,26 @@ describe('Catalog choice management presentation', () => {
     expect(view.getByLabelText('store name').props.value).toBe('');
   });
 
+  it('presents an editable category name and explicitly locked type when editing', async () => {
+    mockParams = { kind: 'category', choiceId: 'produce', itemType: 'food' };
+    const view = await renderRoute(<CatalogChoiceForm layout="tab-stack" editing />);
+    const input = await view.findByLabelText('category name');
+    await waitFor(() => expect(input.props.value).toBe('Produce'));
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({ borderWidth: 1, padding: 12 });
+    expect(view.getByText('Type (cannot be changed)')).toBeTruthy();
+    expect(view.getByText('Food and Household types cannot be changed after a category is created.')).toBeTruthy();
+    expect(view.queryByTestId('category-type-controls')).toBeNull();
+    await fireEvent.changeText(input, 'Fresh produce');
+    expect(view.getByLabelText('category name').props.value).toBe('Fresh produce');
+  });
+
   it.each(['food', 'household'] as const)('creates a %s category with a flexible name and full-width type controls', async (itemType) => {
     mockParams = { kind: 'category', itemType };
     const name = 'A longer category name that must stay inside the form';
     apiMock.createCatalogCategory.mockReset().mockResolvedValue({ category: { id: 'new-category', name, item_type: itemType, emoji: null } });
     const view = await renderRoute(<CatalogChoiceForm layout="tab-stack" />);
     const input = view.getByLabelText('category name');
-    expect(StyleSheet.flatten(input.props.style)).toMatchObject({ flex: 1, minWidth: 0, textAlign: 'right' });
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({ borderWidth: 1, padding: 12 });
     const controls = view.getByTestId('category-type-controls');
     expect(StyleSheet.flatten(controls.parent?.props.style)).toMatchObject({ flexDirection: 'column', alignItems: 'stretch' });
     expect(view.getByRole('radio', { name: itemType === 'food' ? 'Food' : 'Household' }).props.accessibilityState.checked).toBe(true);

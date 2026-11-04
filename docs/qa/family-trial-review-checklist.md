@@ -41,11 +41,11 @@ new main merge, CI run, phone update or broad Android acceptance.
 | B04 | Household Catalog items do not show an empty More details disclosure. | ✅ | ☐ |
 | B05 | Recipe ingredient creation: Create/Manage Store and Shopping Unit open visibly and return to the correct draft; edit names prefill. | ✅ | ☐ |
 | B06 | New recipe ingredients use the saved Catalog recipe unit without overwriting existing overrides. | ✅ | ☐ |
-| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. | ✅ | ☐ |
-| B08 | Use custom unit stays reachable above the keyboard. | ✅ | ☐ |
+| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Trial decimal keypad with / and Space controls is ready locally. | ✅ New keypad trial | ☐ |
+| B08 | Reopened November 4: while searching units, keyboard covers Use custom unit. Local repair moves it directly below search and opens the unit picker expanded; confirmation also has a fixed footer. | ◐ Repair ready for phone review | ☐ |
 | B09 | Create Food item stays pinned/reachable below long ingredient search results. | ✅ | ☐ |
 | B10 | Pull-to-refresh Recipes shows additions from another household member; preserves search/view. | ✅ | ☐ |
-| B11 | Catalog Edit opened blank: currently not reproducible. Recheck existing values; no speculative repair was made. | Watch | ☐ |
+| B11 | Catalog Edit opened blank: Felipe explicitly marks resolved on November 4 after retesting existing values. No speculative loading repair was made. | ✅ Resolved by retest | ✅ |
 | B12 | Re-adding a purchased item unchecks it even with unchanged amount; preserves amount/unit/store. | ✅ | ☐ |
 | B13 | Create/Edit category forms align consistently across Food, Household and entry origins. | ✅ | ☐ |
 
@@ -60,7 +60,7 @@ new main merge, CI run, phone update or broad Android acceptance.
 | F05 | Shopping search now finds list and Catalog items, with Add/Add again, confirmation, scoped Create and Store-filter explanations. | ✅ | ☐ |
 | F06 | Swipe planned meals to reveal Delete; longer swipe deletes using the same 65% behavior as Shopping. | ✅ | ☐ |
 | F07 | Side-by-side Leftovers/Eating out choices add immediately; optional meal/restaurant details display in Plan. | ✅ | ☐ |
-| F08 | Create from an unsuccessful ingredient/Store/Shopping Unit search prefills the searched name. | ✅ | ☐ |
+| F08 | Create from an unsuccessful ingredient/Store/Shopping Unit search prefills the searched name. Extended locally to Plan recipe search → Create recipe. | ✅ Plan extension ready locally | ☐ |
 | F09 | Named recipe ingredient sections, ordering, assignment, editing/removal and Other ingredients. | ✅ | ☐ |
 | F10 | Import whole recipe or one section from searchable recipes; independent editable ingredients; whole recipe also imports directions. | ✅ | ☐ |
 | F11 | Personal planning-week start and horizontal dates; Review shopping needs supports an editable inclusive 1-31-day range. | ✅ | ☐ |
@@ -103,6 +103,10 @@ new main merge, CI run, phone update or broad Android acceptance.
 | R26 | Widgets available automatically; Profile keeps Refresh/status rather than an enable switch. | ✅ | ☐ |
 | R27 | Welcome/sign-in/sign-up/onboarding/error headings use non-clipping title metrics. | ✅ Recheck entry pages | ☐ |
 | R28 | Android optimized-release startup crash fixed; corrected app installed and observed at sign-in on Samsung. | ✅ | ☐ |
+| R29 | Ingredient details shows a chevron and opens shared Catalog details/Edit; Back keeps ingredient and recipe drafts, in Recipes and Plan. | ✅ Ready locally | ☐ |
+| R30 | Category edit has a labelled bordered name field and explicitly locked Food/Household type. | ✅ Ready locally | ☐ |
+| R31 | Tapping a recipe in Add meal adds it immediately to the chosen day/slot; rapid taps add once, failures allow retry. Edit meal retains Save. | ✅ Ready locally | ☐ |
+| R32 | Plan recipe search → Create recipe seeds the searched name once; saving the created recipe returns and adds it to the retained day/slot. | ✅ Ready locally | ☐ |
 
 ## Outstanding additions / known follow-ups
 
@@ -225,8 +229,8 @@ Felipe can report IDs as Pass / Still broken / Could not test, with reproduction
 steps or screenshots for failures. Preserve implemented status and add a reopened
 issue when needed; do not silently remove earlier reports. Include the device
 when reporting results. Update a corresponding slice plan/QA record if scope or
-behavior changes. B11 stays on watch unless reproduced or explicitly closed by
-Felipe. F12/F16 retain Android acceptance separately from iPhone acceptance.
+behavior changes. B11 is closed by Felipe’s explicit November 4 retest.
+F12/F16 retain Android acceptance separately from iPhone acceptance.
 
 ## Source records
 
@@ -237,3 +241,35 @@ Felipe. F12/F16 retain Android acceptance separately from iPhone acceptance.
 - `docs/qa/android-family-widget-install.md`
 - Recipe sections/import/discard-warning, reachability, permissions and theme
   plans/QA referenced by the inventory.
+
+
+## November 4 recipe/Catalog review batch (verbatim)
+
+Source text below is historical reporting; the approved B07 keypad trial and
+B08 clarification follow it. Current review status is in the rows above and
+`recipe-catalog-review-fixes.md`. This batch is local Expo source work, not a new
+installed phone release.
+
+> When creating a recipe, and adding an ingredient, in the ingredient details sheet: add the edit arrow on the ingredient card so that the user knows, and can click on the ingredient card. When clicked, this will take the user to the item details page for that item. make sure this item details page is just like the one in  the catalog tab, with back navigation and edit capabilities. This way a user can edit a catalog item if needed, from the recipe creation page.
+>
+> A note for B07. Is there a way to customize the numpad keyboard and add the fraction symbol? then we can just show the numbers keyboard, with a '.' and a '/'.
+>
+> B08 is not resolved. I am still having this issue in the current app version
+>
+> B11 can be marked as resolved
+>
+> For the edit category page, we need a better way to show that fields are editable. It almost just looks like a details page and the user won't know they can click on the name to edit it. They also have no way to know that they cant change the type from food to household.
+>
+> When adding a meal to a day: Change it so that if the user clicks on a meal, it automatically adds it. No need to hit add meal
+>
+> For F08: add this functionality to adding a recipe in the meal plan. If the user searches for a recipe when adding a recipe to a day, and then they hit create recipe, prepopulate the recipe name with what they had searched
+>
+> Go ahead and make this changes now. Then list them again for me so I can test them one by one once its done
+
+B07 trial approval:
+
+> mhmm okay yeah lets try that. Be ready to revert if it doesnt look good
+
+B08 clarification:
+
+> when I go to select a unit, If i search anything , the keyboard covers the use custom unit button. Is there another use custom unit button somewhere else in the app?

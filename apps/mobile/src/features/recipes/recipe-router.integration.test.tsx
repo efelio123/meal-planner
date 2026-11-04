@@ -77,7 +77,7 @@ jest.mock('@/lib/api', () => {
       me: jest.fn(), shoppingList: jest.fn(), mealPlan: jest.fn(), householdMembers: jest.fn(), household: jest.fn(),
       memberPermissions: jest.fn(), setMemberPermissions: jest.fn(), householdMember: jest.fn(),
       recipes: jest.fn(), recipe: jest.fn(), createRecipe: jest.fn(), updateRecipe: jest.fn(),
-      archiveRecipe: jest.fn(), restoreRecipe: jest.fn(), catalogItems: jest.fn(), catalogUnits: jest.fn(),
+      archiveRecipe: jest.fn(), restoreRecipe: jest.fn(), catalogItems: jest.fn(), catalogItem: jest.fn(), updateCatalogItem: jest.fn(), catalogUnits: jest.fn(),
       catalogCategories: jest.fn(), catalogStores: jest.fn(), createCatalogCategory: jest.fn(), createCatalogItem: jest.fn(),
       createCatalogStore: jest.fn(), createCatalogShoppingUnit: jest.fn(),
       updateCatalogStore: jest.fn(), updateCatalogShoppingUnit: jest.fn(), updateCatalogCategory: jest.fn(),
@@ -119,6 +119,8 @@ describe('Recipes through the actual Expo Router', () => {
     mockedApi.archiveRecipe.mockResolvedValue(undefined);
     mockedApi.restoreRecipe.mockResolvedValue(undefined);
     mockedApi.catalogItems.mockResolvedValue({ items: [food] });
+    mockedApi.catalogItem.mockReset().mockResolvedValue({ item: food });
+    mockedApi.updateCatalogItem.mockReset().mockResolvedValue({ item: food });
     mockedApi.catalogUnits.mockResolvedValue(units);
     mockedApi.catalogCategories.mockResolvedValue({ categories: [] });
     mockedApi.catalogStores.mockResolvedValue({ stores: [] });
@@ -126,6 +128,44 @@ describe('Recipes through the actual Expo Router', () => {
   });
 
   afterEach(() => { Platform.OS = originalPlatform; });
+
+  it.each(['/recipes/create', '/plan/recipe-create'])('opens the shared Catalog detail/edit flow above ingredient drafts from %s', async (path) => {
+    let currentFood = food;
+    mockedApi.catalogItem.mockImplementation(async () => ({ item: currentFood }));
+    mockedApi.updateCatalogItem.mockImplementation(async (_token, _household, _id, input) => { currentFood = { ...currentFood, ...input, name: input.name ?? currentFood.name }; return { item: currentFood }; });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: path });
+    await rendered;
+    await fireEvent.changeText(await screen.findByLabelText('Recipe name'), 'Kept recipe draft');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add ingredient' }));
+    await fireEvent.press(await within(await screen.findByTestId('recipe-food-results')).findByText('Milk'));
+    await fireEvent.changeText(await screen.findByLabelText('Ingredient amount'), '2 2/3');
+    await fireEvent.changeText(screen.getByLabelText('Ingredient note'), 'Keep this note');
+    await fireEvent.press(screen.getByRole('button', { name: 'View Milk in Catalog' }));
+    const base = path.startsWith('/plan') ? 'plan' : 'recipes';
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${base}/ingredient-catalog/item/food-milk`));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit item' }));
+    await waitFor(() => expect(screen.getByLabelText('Item name').props.value).toBe('Milk'));
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'Renamed milk');
+    await fireEvent.press(screen.getByRole('button', { name: 'Preferred store (optional): Not selected' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Manage stores' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${base}/ingredient-catalog/choices/store`));
+    await screen.findByLabelText('Search stores');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${base}/ingredient-catalog/item/food-milk/edit`));
+    expect(screen.getByLabelText('Item name').props.value).toBe('Renamed milk');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' }).props.accessibilityState.disabled).toBe(false));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Renamed milk');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('button', { name: 'View Renamed milk in Catalog' });
+    expect(screen.getByLabelText('Ingredient amount').props.value).toBe('2 2/3');
+    expect(screen.getByLabelText('Ingredient note').props.value).toBe('Keep this note');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add ingredient' }));
+    expect(screen.getByLabelText('Recipe name').props.value).toBe('Kept recipe draft');
+    expect(screen.getByText('Renamed milk')).toBeTruthy();
+    expect(mockedApi.updateCatalogItem).toHaveBeenCalledTimes(1);
+    expect(mockedApi.createRecipe).not.toHaveBeenCalled();
+  });
 
   it.each(['/recipes/create', '/plan/recipe-create'])('reorders duplicate occurrences, edits the moved row and submits draft order from %s', async (path) => {
     await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });

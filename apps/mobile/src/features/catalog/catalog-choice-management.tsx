@@ -36,7 +36,7 @@ async function loadChoices(getToken: GetToken, householdId: string, kind: Catalo
   return (await api.catalogUnits(getToken, householdId)).shopping_units.household.map((unit) => ({ id: unit.id!, name: unit.label, created_at: '', updated_at: '' }));
 }
 
-export function CatalogChoiceManagement({ layout, routeBase = 'catalog' }: { layout: StackScreenLayout; routeBase?: 'catalog' | 'recipes' | 'shopping' | 'plan' }) {
+export function CatalogChoiceManagement({ layout, routeBase = 'catalog', catalogRouteBase }: { layout: StackScreenLayout; routeBase?: 'catalog' | 'recipes' | 'shopping' | 'plan'; catalogRouteBase?: string }) {
   const params = useLocalSearchParams<{ kind: string; itemType?: string; shoppingTarget?: string; shoppingCatalogItemId?: string }>();
   const kind = isKind(params.kind) ? params.kind : null;
   const itemType = params.itemType === 'food' || params.itemType === 'household' ? params.itemType : undefined;
@@ -89,7 +89,7 @@ export function CatalogChoiceManagement({ layout, routeBase = 'catalog' }: { lay
   }, [refreshChoices, revision]);
 
   const title = kind === 'category' ? 'Categories' : kind === 'store' ? 'Stores' : 'Shopping units';
-  const base = routeBase === 'recipes' ? 'recipes/catalog-choices' : routeBase === 'shopping' ? 'shopping/choices' : routeBase === 'plan' ? 'plan/shopping-choices' : 'catalog/choices';
+  const base = catalogRouteBase ? `${catalogRouteBase}/choices` : routeBase === 'recipes' ? 'recipes/catalog-choices' : routeBase === 'shopping' ? 'shopping/choices' : routeBase === 'plan' ? 'plan/shopping-choices' : 'catalog/choices';
   const routeQuery = [
     itemType ? `itemType=${encodeURIComponent(itemType)}` : null,
     params.shoppingTarget === 'details' ? 'shoppingTarget=details' : null,
@@ -547,12 +547,12 @@ function CatalogCategoryForm({ layout, editing = false }: ChoiceFormProps) {
           {editing && error && !categoryLoaded ? <PrimaryButton disabled={loading} onPress={() => void loadExistingCategory()} title="Retry loading category" /> : null}
           {categoryLoaded ? <>
             <View style={[visualStyles.groupedSurface, styles.categoryFormCard, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
-              <View style={styles.compactFormRow}>
-                <ThemedText themeColor="textSecondary">Name</ThemedText>
-                <ThemedInput editable={allowed} accessibilityLabel="category name" onChangeText={setCategoryName} placeholder="Category name" value={categoryName} style={styles.inlineInput} />
+              <View style={styles.categoryNameField}>
+                <ThemedText style={styles.label}>Category name</ThemedText>
+                <ThemedInput editable={allowed} accessibilityLabel="category name" accessibilityHint="Edit this category's name" onChangeText={setCategoryName} placeholder="Category name" value={categoryName} />
               </View>
               <View style={[styles.typeRow, !editing && styles.createTypeRow, { borderTopColor: theme.border }]}>
-                <ThemedText themeColor="textSecondary">Type</ThemedText>
+                <ThemedText themeColor="textSecondary">{editing ? 'Type (cannot be changed)' : 'Type'}</ThemedText>
                 {editing ? <View testID="category-type-value" style={styles.categoryTrailingValue}><ThemedText>{categoryType === 'food' ? 'Food' : 'Household'}</ThemedText></View> : (
                   <View testID="category-type-controls" style={styles.categoryTypes}>
                     {(['food', 'household'] as const).map((value) => (
@@ -564,6 +564,7 @@ function CatalogCategoryForm({ layout, editing = false }: ChoiceFormProps) {
                 )}
               </View>
             </View>
+            {editing ? <ThemedText themeColor="textSecondary">Food and Household types cannot be changed after a category is created.</ThemedText> : null}
             <Pressable accessibilityLabel={`Emoji: ${emoji ?? 'Not set'}`} accessibilityRole="button" disabled={!allowed} onPress={openEmojiSheet} style={[styles.categorySettingRow, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
               <ThemedText>Emoji</ThemedText><EmojiText style={styles.emojiPreview}>{emoji ?? '—'}</EmojiText><DisclosureChevron />
             </Pressable>
@@ -608,6 +609,7 @@ function CatalogCategoryForm({ layout, editing = false }: ChoiceFormProps) {
 }
 
 const styles = StyleSheet.create({
+  categoryNameField: { gap: 8, padding: 14 },
   routeRoot: { flex: 1 },
   content: { gap: 16, paddingBottom: 16 },
   label: { fontWeight: '600' },
@@ -621,7 +623,6 @@ const styles = StyleSheet.create({
   categoryType: { alignItems: 'center', borderRadius: 10, borderWidth: 1, flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 48, paddingVertical: 12, paddingHorizontal: 8 },
   categoryFormCard: { borderWidth: StyleSheet.hairlineWidth },
   compactFormRow: { alignItems: 'center', flexDirection: 'row', gap: 16, justifyContent: 'space-between', minHeight: 58, paddingHorizontal: 16 },
-  inlineInput: { borderColor: 'transparent', flex: 1, minWidth: 0, paddingHorizontal: 0, textAlign: 'right' },
   typeRow: { alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', minHeight: 54, paddingHorizontal: 16 },
   createTypeRow: { alignItems: 'stretch', flexDirection: 'column', gap: 8, paddingVertical: 12 },
   categoryTrailingValue: { alignItems: 'flex-end', flex: 1, justifyContent: 'center', minHeight: 36 },

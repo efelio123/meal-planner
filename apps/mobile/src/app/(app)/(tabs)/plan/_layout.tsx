@@ -30,6 +30,7 @@ export default function PlanStackLayout() {
     <Stack.Screen name="shopping-choices/[kind]/create" options={{ ...shoppingModalOptions, title: 'Create choice' }} />
     <Stack.Screen name="shopping-choices/[kind]/[choiceId]" options={{ ...shoppingModalOptions, title: 'Edit choice' }} />
     <Stack.Screen name="recipe-create" options={{ title: 'New recipe' }} />
+    <Stack.Screen name="ingredient-catalog" options={{ presentation: 'fullScreenModal', headerShown: false }} />
     <Stack.Screen name="catalog-food" options={{ title: 'Create Food item' }} />
     <Stack.Screen name="sheet/add" options={{ ...recipeSheetOptions([0.62, 0.96], theme.elevatedSurface, Platform.OS), sheetInitialDetentIndex: 'last' }} />
     <Stack.Screen name="sheet/edit" options={{ ...recipeSheetOptions([0.62, 0.96], theme.elevatedSurface, Platform.OS), sheetInitialDetentIndex: 'last' }} />
