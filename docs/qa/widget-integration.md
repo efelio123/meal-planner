@@ -258,3 +258,7 @@ private per-phone provenance is updated and the completed build job is removed.
 Loryn remains on `2622b77`; no installation is requested/performed for her here.
 Physical automatic-availability/Profile layout/OS placement review is pending.
 No family binding/outbox is reset to simulate first use. No push/merge performed.
+
+Felipe subsequently reports the automatic-widget update looks good. Record his
+review acceptance on the installed `8f26cad` iPhone build. This does not imply a
+fresh-account physical test, Android acceptance, or Loryn's deferred update.

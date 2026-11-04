@@ -56,6 +56,15 @@ The Mac Mini deployment should remain the functioning family dashboard and a dev
 
 ## Current consumer-app progress (November 1, 2026)
 
+November 3 release notes: Felipe accepts automatic widget availability. Before
+release he reports clipped welcome/login headings, chooses combined Shopping-list
+and Catalog search with Add buttons, and records weekly essentials/reminders as
+a future idea. The focused entry-typography repair is implemented separately;
+`docs/plans/shopping-search-and-add.md` awaits review before that behavioral change.
+F17 weekly essentials is captured in the family-trial inventory, with ownership,
+reminder delivery and placement intentionally undecided; it is not release scope.
+
+
 November 3 widget-default request (approved and implemented locally): Felipe wants widgets
 available automatically, without enabling them in Profile. Keep the Widgets page
 for Refresh/status and necessary recovery; OS Home Screen placement stays manual.
