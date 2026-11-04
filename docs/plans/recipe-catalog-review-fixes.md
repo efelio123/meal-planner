@@ -99,3 +99,13 @@ new library, second avoidance layer, native rebuild or style change. Add tests
 with modal-local y=0, native detent changes, prediction-bar frame changes, keyboard
 already open and Android already resized. Device inspector lists the phone but
 runtime responses are unavailable, so do not claim live geometry verification.
+
+
+## Acceptance checkpoint
+
+November 4: Felipe confirms both custom-unit actions are visible after the modal
+coordinate repair, then reports “okay everything else checks out.” This review
+batch is complete and accepted for his current iPhone/Expo review. Keep the
+regular keyboard; the numeric trial remains reverted. No merge, push, native
+phone release or broader Android acceptance is implied. See the QA record for
+per-step automated results and the broader checklist for remaining audit rows.

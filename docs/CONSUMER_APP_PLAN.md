@@ -67,7 +67,9 @@ pins Plan Create recipe above the keyboard and extends tap-to-save to replacing
 a planned recipe. B11 is closed by
 Felipe's retest. See `docs/plans/recipe-catalog-review-fixes.md` and
 `docs/qa/recipe-catalog-review-fixes.md`. No API/schema/dependency or installed
-family phone changes in this batch.
+family phone changes in this batch. Felipe subsequently accepts the complete
+November 4 review batch, including the regular-keyboard revert, matching footers,
+short Category Type label and immediate recipe replacement.
 
 November 4 Android family extension: Felipe requests the current app/widgets on
 his father's Galaxy S26 (Android 17). The first signed consumer release installs

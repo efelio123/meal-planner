@@ -41,7 +41,7 @@ new main merge, CI run, phone update or broad Android acceptance.
 | B04 | Household Catalog items do not show an empty More details disclosure. | ✅ | ☐ |
 | B05 | Recipe ingredient creation: Create/Manage Store and Shopping Unit open visibly and return to the correct draft; edit names prefill. | ✅ | ☐ |
 | B06 | New recipe ingredients use the saved Catalog recipe unit without overwriting existing overrides. | ✅ | ☐ |
-| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Numeric-keypad trial rejected; original regular keyboard restored locally. | ✅ Regular keyboard restored | ☐ |
+| B07 | Ingredient amount accepts fractions and mixed fractions such as 2 2/3. Numeric-keypad trial rejected; original regular keyboard restored locally. | ✅ | ✅ |
 | B08 | Reopened November 4: both custom-unit actions were covered. Modal-coordinate correction now clears search and custom-entry footers; Felipe confirms both visible on iPhone. | ✅ Fixed and accepted | ✅ |
 | B09 | Create Food item stays pinned/reachable below long ingredient search results. | ✅ | ☐ |
 | B10 | Pull-to-refresh Recipes shows additions from another household member; preserves search/view. | ✅ | ☐ |
@@ -60,7 +60,7 @@ new main merge, CI run, phone update or broad Android acceptance.
 | F05 | Shopping search now finds list and Catalog items, with Add/Add again, confirmation, scoped Create and Store-filter explanations. | ✅ | ☐ |
 | F06 | Swipe planned meals to reveal Delete; longer swipe deletes using the same 65% behavior as Shopping. | ✅ | ☐ |
 | F07 | Side-by-side Leftovers/Eating out choices add immediately; optional meal/restaurant details display in Plan. | ✅ | ☐ |
-| F08 | Create from an unsuccessful ingredient/Store/Shopping Unit search prefills the searched name. Extended locally to Plan recipe search → Create recipe. | ✅ Plan extension ready locally | ☐ |
+| F08 | Create from an unsuccessful ingredient/Store/Shopping Unit search prefills the searched name. Extended locally to Plan recipe search → Create recipe. | ✅ Plan extension accepted; original-origin audit remains pending | ☐ |
 | F09 | Named recipe ingredient sections, ordering, assignment, editing/removal and Other ingredients. | ✅ | ☐ |
 | F10 | Import whole recipe or one section from searchable recipes; independent editable ingredients; whole recipe also imports directions. | ✅ | ☐ |
 | F11 | Personal planning-week start and horizontal dates; Review shopping needs supports an editable inclusive 1-31-day range. | ✅ | ☐ |
@@ -104,10 +104,10 @@ new main merge, CI run, phone update or broad Android acceptance.
 | R27 | Welcome/sign-in/sign-up/onboarding/error headings use non-clipping title metrics. | ✅ Recheck entry pages | ☐ |
 | R28 | Android optimized-release startup crash fixed; corrected app installed and observed at sign-in on Samsung. | ✅ | ☐ |
 | R29 | Ingredient details shows a chevron and opens shared Catalog details/Edit; Back keeps ingredient and recipe drafts, in Recipes and Plan. | ✅ | ✅ |
-| R30 | Category edit has a labelled bordered name field; read-only Food/Household type keeps the short Type label. | ✅ Ready locally | ☐ |
-| R31 | Tapping a recipe in Add meal adds it immediately to the chosen day/slot; rapid taps add once, failures allow retry. Extended locally to replacement recipe taps; other edits retain Save. | ✅ Ready locally | ☐ |
-| R32 | Plan recipe search → Create recipe seeds the searched name once; saving the created recipe returns and adds it to the retained day/slot. | ✅ Ready locally | ☐ |
-| R33 | Plan Create recipe stays in a fixed footer above search keyboard/suggestions; same native footer pattern as Add ingredient. | ◐ Ready for phone review | ☐ |
+| R30 | Category edit has a labelled bordered name field; read-only Food/Household type keeps the short Type label. | ✅ | ✅ |
+| R31 | Tapping a recipe in Add meal adds it immediately to the chosen day/slot; rapid taps add once, failures allow retry. Extended locally to replacement recipe taps; other edits retain Save. | ✅ | ✅ |
+| R32 | Plan recipe search → Create recipe seeds the searched name once; saving the created recipe returns and adds it to the retained day/slot. | ✅ | ✅ |
+| R33 | Plan Create recipe stays in a fixed footer above search keyboard/suggestions; same native footer pattern as Add ingredient. | ✅ | ✅ |
 
 ## Outstanding additions / known follow-ups
 
@@ -285,3 +285,14 @@ B08 clarification:
 > 6: when I search for a recipe in add meal, the create new recipe is hidden behind the keyboard's autofill suggestions. Move the page up a bit so the button can be clicked without closing the keyboard
 >
 > Everything else looks great. Make these Edits
+
+
+## Review-batch acceptance — November 4, 2026
+
+After confirming both B08 actions visible, Felipe reports “okay everything else
+checks out.” This accepts the current Recipe/Catalog review batch: regular B07
+keyboard, R29 Catalog access/draft retention, R30 Category affordance/short Type
+label, R31 immediate add/replacement, R32 Plan search prefill and R33 fixed Create
+recipe footer. F08's Plan extension is accepted; this does not replace the wider
+original Store/Unit/ingredient origin audit. Unrelated audit rows and Android
+acceptance remain unchanged. No merge, push or family-device deployment occurs.

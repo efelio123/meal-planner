@@ -7,8 +7,9 @@ API/database/native installation, schema or dependency change.
 
 ## Numbered phone review
 
-Felipe accepts Catalog access, initial Plan tap-add and scoped recipe prefill.
-The follow-up edits below await his current-appearance phone check. Try both
+Felipe accepts this complete review batch on November 4 after confirming both
+B08 actions visible and reporting that everything else checks out. The steps
+below remain the regression checklist. Try both
 Recipes → New recipe and Plan → Add meal → Create recipe for the ingredient flow.
 
 1. **R29 Catalog access:** Add an ingredient, set amount/unit/note and a section
@@ -95,3 +96,14 @@ appearance. Android/iPad geometry is not physically verified in this repair.
 Targeted measurement/choice tests include modal-local origin, detent changes,
 prediction-bar changes, an already-open keyboard and Android resize. Automated
 results: 2 suites / 27 tests pass; TypeScript and changed-source lint pass.
+
+
+## Final user acceptance
+
+November 4: after the B08 check, Felipe reports “okay everything else checks
+out.” The current review batch is accepted on his iPhone in the tested
+appearance, including the regular keyboard, Category label, immediate recipe
+replacement, Plan name prefill and Create recipe footer. Earlier statements
+about pending physical review are historical per-step records. Android/iPad,
+installed family releases and the rest of the app-wide audit are not covered by
+this acceptance. No additional tests were run for this documentation-only update.
