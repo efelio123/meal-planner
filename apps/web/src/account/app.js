@@ -160,7 +160,7 @@ async function startVerification(level) {
 function showSignIn() {
   reset(node('h2', 'Sign in to your existing account'), node('p', 'Use the same account as the app. Signing in here will not delete anything.'));
   const mount = node('div'); root.append(mount);
-  clerk.mountSignIn(mount, { withSignUp: false, forceRedirectUrl: `${location.origin}/delete-account/` });
+  clerk.mountSignIn(mount, { withSignUp: false, transferable: false, appearance: { elements: { footerAction: { display: 'none' } } }, forceRedirectUrl: `${location.origin}/delete-account/` });
 }
 async function init() {
   root.setAttribute('aria-busy', 'false');

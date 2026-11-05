@@ -67,5 +67,6 @@ test('configured account build keeps its network policy and SDK configuration of
   assert.ok(publicConfig.includes('6.42.2') && publicConfig.includes('1.42.3'));
   const app = await readFile(path.join(output, 'assets/account/app.js'), 'utf8');
   assert.ok(app.includes("node('dialog'") && !app.includes('window.confirm('));
+  assert.ok(app.includes("footerAction: { display: 'none' }") && app.includes('transferable: false'), 'The deletion sign-in stays focused on existing accounts');
   await build({});
 });
