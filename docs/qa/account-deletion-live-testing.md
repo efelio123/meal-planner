@@ -83,9 +83,9 @@ https://clerk.com/docs/reference/backend/user/create-user
    removal; personal-household purge; successor ownership; correct removal and
    handoff; dependency review flag. All three revoked widget credentials reject
    access; the three phone credentials still authorize. Native cleanup is unrun.
-2. Sign in to the separate Expo run using the prepared phone account. Test Back/
-   Cancel, long review, owner choices and final deletion UI on the phone. Actual
-   deletion still requires an explicit user action/approval.
+2. Expo Go phone sign-in, Back/reopen, Cancel, household choices and final
+   deletion are accepted by Felipe. Independent server/provider checks pass.
+   Longer/larger-text/accessibility and installed-native cleanup remain separate.
 3. For native widget/cache and Calendar-secret cleanup, use an installed native
    test build; Expo Go does not prove these native surfaces. No installed family
    app has been redirected or replaced. Device availability is pending.
@@ -177,3 +177,31 @@ public mixed web/native auth deployment policy. Production must explicitly
 review and validate native token handling alongside strict web origins before
 rollout. Phone household-load confirmation and deletion are still pending.
 Reference: https://clerk.com/docs/guides/sessions/session-tokens
+
+
+## Phone deletion accepted and independently verified - November 5
+
+Felipe confirms the Phone trial households load after the isolated native-token
+configuration repair. He verifies Back/reopen retains all households, then
+reports the Cancel and final deletion flow looked good. This acceptance is on
+his iPhone in Expo Go, not a rebuilt installed family/native app.
+
+Independent verification finds two completed jobs total (web and phone), each
+with one provider attempt, no last error and cleared provider identifier. The
+phone actor, memberships and widget-device rows are gone, and Clerk returns
+structured resource-not-found for that identity. The successor remains in Clerk
+and the app database.
+
+Phone removal/handoff households have the same expected results as the web
+trial: selected successor is Owner, removed contributions disappear and flag the
+dependent recipe, opted-in content remains with cleared creator attribution,
+and checked successor Shopping rows remain checked with cleared checker.
+Calendar integrations are disabled, writer credentials cleared and manager
+assigned to the successor. The personal household is absent. All three stored
+phone widget credentials return reconnect-required.
+
+This establishes real phone deletion UX and server-side authority revocation.
+Expo Go cannot establish installed-widget cache or native Calendar-secret
+cleanup; Android deletion acceptance, accessibility, public auth/origin policy,
+release-candidate checks and public deployment remain separate gates. No family
+account/database or installed app was changed by this acceptance run.

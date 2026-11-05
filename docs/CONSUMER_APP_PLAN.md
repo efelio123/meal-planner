@@ -87,7 +87,12 @@ Independent checks confirm provider/local account removal, owner transfers,
 removal versus opt-in handoff, dependency review flags, personal-household purge
 and revoked widget credentials. The separate phone fixture remains intact.
 The targeted deletion suite passes 29 tests after that fix; the full 300-test
-result predates it. Phone/native cleanup acceptance is still pending. Clerk test-mode codes do not prove real email
+result predates it. Felipe subsequently accepts real iPhone Expo Go sign-in,
+Back/reopen, Cancel and final deletion. Independent checks confirm the phone
+provider/local account removal, both successor/content outcomes, personal-home
+purge and all three revoked widget credentials. Both deletion jobs are completed.
+Installed-native widget/cache and Calendar-secret cleanup, Android acceptance
+and public release/deployment gates remain pending. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 
