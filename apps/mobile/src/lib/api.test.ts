@@ -25,6 +25,11 @@ describe('mobile API client', () => {
     expect([...headers.keys()].filter((key) => key.toLowerCase() === 'authorization')).toHaveLength(1);
   });
 
+  it('names affected recipes in a shopping review without exposing arbitrary error text', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: { code: 'RECIPE_NEEDS_REVIEW', recipe_names: ['Soup', 123], message: 'Unsafe unrelated server detail' } }), { status: 409 }));
+    await expect(api.me(jest.fn().mockResolvedValue('token'))).rejects.toMatchObject({ code: 'RECIPE_NEEDS_REVIEW', message: 'Review ingredients for: Soup. Open the recipes and save their corrected ingredients before continuing.' });
+  });
+
   it('does not make a request without a Clerk session token', async () => {
     await expect(api.me(jest.fn().mockResolvedValue(null))).rejects.toEqual(
       new ApiError(401, 'Your session has expired. Please sign in again.'),

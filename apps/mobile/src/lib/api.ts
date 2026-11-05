@@ -12,7 +12,7 @@ export type Household = HouseholdAccess & { id: string; name: string; time_zone:
 export type Me = { user: { id: string; email: string; display_name: string }; households: Household[] };
 export type ShoppingListItem = {
   id: string; name: string; is_checked: boolean; check_version?: number; checked_at: string | null; checked_by_user_id: string | null;
-  created_by_user_id: string; created_at: string; catalog_item_id?: string | null; catalog_item_type?: CatalogItemType;
+  created_by_user_id: string | null; created_at: string; catalog_item_id?: string | null; catalog_item_type?: CatalogItemType;
   category_id?: string | null; category_name?: string | null; category_emoji?: string | null; updated_at?: string;
   catalog_item_archived?: boolean; catalog_preferred_shopping_unit_code?: string | null;
   catalog_preferred_custom_shopping_unit_id?: string | null; catalog_preferred_store_id?: string | null;
@@ -32,12 +32,12 @@ export type ShoppingListItemInput = {
 export type CreatedInvitation = { id: string; expires_at: string; code: string };
 export type HouseholdMember = { membership_id: string; display_name: string; avatar_url: string | null; role: 'owner' | 'member'; joined_at: string; is_self: boolean; email?: string };
 export type PendingInvitation = { id: string; normalized_email: string; expires_at: string };
-export type ApiErrorCode = 'CALENDAR_SYNC_CONFLICT' | 'CALENDAR_MANAGER_REQUIRED' | 'HOUSEHOLD_ACTION_FORBIDDEN' | 'MEMBER_PERMISSIONS_CONFLICT' | 'OWNER_FULL_ACCESS' | 'DISPLAY_NAME_REQUIRED' | 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' | 'INVITATION_ALREADY_PENDING' | 'LAST_OWNER' | 'CATALOG_ITEM_ALREADY_EXISTS' | 'CATALOG_CHOICE_ALREADY_EXISTS' | 'CATALOG_CHOICE_IN_USE' | 'CATALOG_REFERENCE_ARCHIVED' | 'CATALOG_CATEGORY_COUNT_CHANGED' | 'RECIPE_REVISION_CONFLICT' | 'RECIPE_CATALOG_ITEM_ARCHIVED' | 'RECIPE_CREATE_REQUEST_ALREADY_USED' | 'MEAL_PLAN_SLOT_OCCUPIED' | 'MEAL_PLAN_REVISION_CONFLICT' | 'MEAL_PLAN_RECIPE_ARCHIVED' | 'MEAL_PLAN_REVIEW_STALE' | 'MEAL_PLAN_REQUEST_REUSED' | 'SHOPPING_ITEM_ALREADY_EXISTS';
+export type ApiErrorCode = 'ACCOUNT_DELETED' | 'RECIPE_NEEDS_REVIEW' | 'CALENDAR_SYNC_CONFLICT' | 'CALENDAR_MANAGER_REQUIRED' | 'HOUSEHOLD_ACTION_FORBIDDEN' | 'MEMBER_PERMISSIONS_CONFLICT' | 'OWNER_FULL_ACCESS' | 'DISPLAY_NAME_REQUIRED' | 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' | 'INVITATION_ALREADY_PENDING' | 'LAST_OWNER' | 'CATALOG_ITEM_ALREADY_EXISTS' | 'CATALOG_CHOICE_ALREADY_EXISTS' | 'CATALOG_CHOICE_IN_USE' | 'CATALOG_REFERENCE_ARCHIVED' | 'CATALOG_CATEGORY_COUNT_CHANGED' | 'RECIPE_REVISION_CONFLICT' | 'RECIPE_CATALOG_ITEM_ARCHIVED' | 'RECIPE_CREATE_REQUEST_ALREADY_USED' | 'MEAL_PLAN_SLOT_OCCUPIED' | 'MEAL_PLAN_REVISION_CONFLICT' | 'MEAL_PLAN_RECIPE_ARCHIVED' | 'MEAL_PLAN_REVIEW_STALE' | 'MEAL_PLAN_REQUEST_REUSED' | 'SHOPPING_ITEM_ALREADY_EXISTS';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
 export type MealEntryType = 'recipe' | 'leftovers' | 'eating_out';
 type MealEntryIdentity = { id: string; planned_for: string; meal_slot: MealSlot; edit_revision: number;
-  recipe_name?: string | null; cover_kind?: Recipe['cover_kind'] | null; cover_emoji?: string | null;
+  needs_review?: boolean; recipe_name?: string | null; cover_kind?: Recipe['cover_kind'] | null; cover_emoji?: string | null;
   archived_at?: string | null; ingredient_count?: number };
 export type MealPlanEntry = MealEntryIdentity & (
   | { entry_type?: 'recipe'; recipe_id: string; detail?: null }
@@ -135,7 +135,7 @@ export type Recipe = {
   edit_revision: number;
   created_at: string;
   updated_at: string;
-  archived_at: string | null;
+  archived_at: string | null; needs_review?: boolean;
   ingredient_count: number;
   ingredient_section_count?: number;
   ingredient_sections?: RecipeSection[];
@@ -222,16 +222,20 @@ async function request<T>(getToken: GetToken, path: string, init?: RequestInit, 
   requestDiagnostics?.record('me_response', Date.now() - fetchStartedAt, response.status);
   if (!response.ok) {
     let code: ApiErrorCode | undefined;
+    let reviewNames: string[] = [];
     try {
-      const body = await response.json() as { detail?: { code?: unknown } };
+      const body = await response.json() as { detail?: { code?: unknown; recipe_names?: unknown } };
       const candidate = body.detail?.code;
-      if (candidate === 'CALENDAR_SYNC_CONFLICT' || candidate === 'CALENDAR_MANAGER_REQUIRED' || candidate === 'HOUSEHOLD_ACTION_FORBIDDEN' || candidate === 'MEMBER_PERMISSIONS_CONFLICT' || candidate === 'OWNER_FULL_ACCESS' || candidate === 'DISPLAY_NAME_REQUIRED' || candidate === 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' || candidate === 'INVITATION_ALREADY_PENDING' || candidate === 'LAST_OWNER' || candidate === 'CATALOG_ITEM_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_IN_USE' || candidate === 'CATALOG_REFERENCE_ARCHIVED' || candidate === 'CATALOG_CATEGORY_COUNT_CHANGED' || candidate === 'RECIPE_REVISION_CONFLICT' || candidate === 'RECIPE_CATALOG_ITEM_ARCHIVED' || candidate === 'RECIPE_CREATE_REQUEST_ALREADY_USED' || candidate === 'MEAL_PLAN_SLOT_OCCUPIED' || candidate === 'MEAL_PLAN_REVISION_CONFLICT' || candidate === 'MEAL_PLAN_RECIPE_ARCHIVED' || candidate === 'MEAL_PLAN_REVIEW_STALE' || candidate === 'MEAL_PLAN_REQUEST_REUSED' || candidate === 'SHOPPING_ITEM_ALREADY_EXISTS') code = candidate;
+      if (candidate === 'RECIPE_NEEDS_REVIEW' && Array.isArray(body.detail?.recipe_names)) {
+        reviewNames = body.detail.recipe_names.filter((name): name is string => typeof name === 'string' && name.trim().length > 0 && name.length <= 160).slice(0, 5);
+      }
+      if (candidate === 'ACCOUNT_DELETED' || candidate === 'RECIPE_NEEDS_REVIEW' || candidate === 'CALENDAR_SYNC_CONFLICT' || candidate === 'CALENDAR_MANAGER_REQUIRED' || candidate === 'HOUSEHOLD_ACTION_FORBIDDEN' || candidate === 'MEMBER_PERMISSIONS_CONFLICT' || candidate === 'OWNER_FULL_ACCESS' || candidate === 'DISPLAY_NAME_REQUIRED' || candidate === 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' || candidate === 'INVITATION_ALREADY_PENDING' || candidate === 'LAST_OWNER' || candidate === 'CATALOG_ITEM_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_IN_USE' || candidate === 'CATALOG_REFERENCE_ARCHIVED' || candidate === 'CATALOG_CATEGORY_COUNT_CHANGED' || candidate === 'RECIPE_REVISION_CONFLICT' || candidate === 'RECIPE_CATALOG_ITEM_ARCHIVED' || candidate === 'RECIPE_CREATE_REQUEST_ALREADY_USED' || candidate === 'MEAL_PLAN_SLOT_OCCUPIED' || candidate === 'MEAL_PLAN_REVISION_CONFLICT' || candidate === 'MEAL_PLAN_RECIPE_ARCHIVED' || candidate === 'MEAL_PLAN_REVIEW_STALE' || candidate === 'MEAL_PLAN_REQUEST_REUSED' || candidate === 'SHOPPING_ITEM_ALREADY_EXISTS') code = candidate;
     } catch { /* Keep error responses safe and generic when their body is not JSON. */ }
     if (code === 'HOUSEHOLD_ACTION_FORBIDDEN') {
       const householdId = path.match(/^\/v1\/households\/([^/]+)/u)?.[1];
       if (householdId) notifyHouseholdAccessRefresh(householdId);
     }
-    const message = code === 'DISPLAY_NAME_REQUIRED'
+    const message = code === 'ACCOUNT_DELETED' ? 'Your account has been deleted.' : code === 'RECIPE_NEEDS_REVIEW' ? `${reviewNames.length ? `Review ingredients for: ${reviewNames.join(', ')}.` : 'Some planned recipes need their ingredients reviewed.'} Open the recipes and save their corrected ingredients before continuing.` : code === 'DISPLAY_NAME_REQUIRED'
       ? (apiErrorMessages[code] ?? 'Add a display name to continue.')
       : response.status === 410
         ? 'This invitation has expired.'

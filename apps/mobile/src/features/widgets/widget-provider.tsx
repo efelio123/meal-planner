@@ -27,7 +27,7 @@ export function useWidgets() {
 export function WidgetSessionFence() {
   const { isLoaded, isSignedIn, userId, sessionId } = useAuth();
   const { destination, me, selectedHousehold } = useHouseholdState();
-  const key = isLoaded ? isSignedIn && userId && sessionId ? widgetSessionKey(apiOrigin, userId, sessionId) : isSignedIn ? undefined : null : undefined;
+  const key = destination === 'account-deleted' ? null : isLoaded ? isSignedIn && userId && sessionId ? widgetSessionKey(apiOrigin, userId, sessionId) : isSignedIn ? undefined : null : undefined;
   useLayoutEffect(() => { if (key !== undefined) { try { bridge?.verifySession(key); } catch { /* Older/missing native builds remain usable. */ } } }, [key]);
   // Preserve the last selected household during transient loading/offline errors,
   // but clear it when the app has confirmed there is no accessible selection.

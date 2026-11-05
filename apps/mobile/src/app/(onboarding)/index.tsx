@@ -1,3 +1,4 @@
+import { DeleteAccountAction } from '@/features/account-deletion/delete-account-action';
 import { visualStyles } from '@/components/visual-roles';
 import { type Href, Link } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -19,6 +20,7 @@ export default function OnboardingChoice() {
         </ThemedText>
         <Link href={'/(onboarding)/create-household' as Href} style={[styles.link, { color: theme.link }]}>Create a household</Link>
         <Link href={'/(onboarding)/join-household' as Href} style={[styles.link, { color: theme.link }]}>Enter an invitation code</Link>
+        <DeleteAccountAction />
         <SignOutAction />
       </View>
     </Screen>

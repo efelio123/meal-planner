@@ -4,6 +4,10 @@ import { useAuth, useClerk } from '@clerk/expo';
 
 import { HouseholdStateProvider, useHouseholdState } from '@/hooks/use-household-state';
 import { api } from '@/lib/api';
+import { loadDeletionReceipt } from '@/features/account-deletion/receipt';
+import { clearAccountDeviceData } from '@/features/account-deletion/device-cleanup';
+jest.mock('@/features/account-deletion/receipt', () => ({ loadDeletionReceipt: jest.fn().mockResolvedValue(null), clearDeletionReceipt: jest.fn() }));
+jest.mock('@/features/account-deletion/device-cleanup', () => ({ clearAccountDeviceData: jest.fn().mockResolvedValue(undefined) }));
 
 jest.mock('@clerk/expo', () => ({ useAuth: jest.fn(), useClerk: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -525,6 +529,39 @@ describe('household selection state', () => {
     await act(async () => { storage.resolve(); await selection; });
     expect(await selection).toMatchObject({ status: 'selected' });
     expect(result.current.selectedHousehold?.id).toBe('household-b');
+  });
+
+  it('fences navigation and personal state even when provider sign-out fails', async () => {
+    mockedMe.mockResolvedValue(meWithBothHouseholds());
+    const signOut = jest.fn().mockRejectedValue(new Error('offline'));
+    mockedUseClerk.mockReturnValue({ signOut } as unknown as ReturnType<typeof useClerk>);
+    const { result } = await renderHook(() => useHouseholdState(), { wrapper: HouseholdStateProvider });
+    await waitFor(() => expect(result.current.destination).toBe('select-household'));
+    await act(async () => result.current.acceptAccountDeletion('user', 'session-a'));
+    expect(result.current.destination).toBe('account-deleted');
+    expect(result.current.me).toBeNull(); expect(result.current.households).toEqual([]);
+    expect(clearAccountDeviceData).toHaveBeenCalledWith('user', ['household-a', 'household-b']);
+    expect(signOut).toHaveBeenCalledWith({ sessionId: 'session-a' });
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.destination).toBe('account-deleted');
+  });
+  it('ignores an old account deletion result after another user has signed in', async () => {
+    mockedMe.mockResolvedValue(meWithBothHouseholds());
+    const signOut = jest.fn().mockResolvedValue(undefined);
+    mockedUseClerk.mockReturnValue({ signOut } as unknown as ReturnType<typeof useClerk>);
+    const { result, rerender } = await renderHook(() => useHouseholdState(), { wrapper: HouseholdStateProvider });
+    await waitFor(() => expect(result.current.destination).toBe('select-household'));
+    mockedUseAuth.mockReturnValue({ getToken, isLoaded: true, isSignedIn: true, userId: 'new-user', sessionId: 'new-session' } as unknown as ReturnType<typeof useAuth>);
+    await rerender({});
+    await act(async () => result.current.acceptAccountDeletion('user', 'session-a'));
+    expect(signOut).not.toHaveBeenCalled(); expect(result.current.destination).not.toBe('account-deleted');
+  });
+  it('recovers an accepted deletion receipt after restart without reopening households', async () => {
+    jest.mocked(loadDeletionReceipt).mockResolvedValueOnce({ origin: 'http://127.0.0.1:8000', receipt: 'a'.repeat(64), requestId: 'request', userId: 'user', sessionId: 'session-a', actorId: 'local-user', accepted: true });
+    mockedMe.mockResolvedValue(meWithBothHouseholds());
+    const { result } = await renderHook(() => useHouseholdState(), { wrapper: HouseholdStateProvider });
+    await waitFor(() => expect(result.current.destination).toBe('account-deleted'));
+    expect(result.current.selectedHousehold).toBeNull();
   });
 
 });

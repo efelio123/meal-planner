@@ -31,11 +31,17 @@ SplashScreen.preventAutoHideAsync();
 function RootStack({ destination, isSignedIn }: { destination: AppDestination; isSignedIn: boolean | undefined }) {
   const theme = useTheme();
   const { get } = useNativeSheetFlow();
-  const redirectTo = startupRouteForDestination(isSignedIn ? destination : 'signed-out');
+  const redirectTo = startupRouteForDestination(destination === 'account-deleted' ? destination : isSignedIn ? destination : 'signed-out');
   return <Stack>
     <Stack.Screen name="index" options={{ headerShown: false }} />
-    <Stack.Protected guard={!isSignedIn} redirectTo={redirectTo}>
+    <Stack.Protected guard={destination === 'account-deleted'} redirectTo={redirectTo}>
+      <Stack.Screen name="account-deleted" options={{ headerShown: false }} />
+    </Stack.Protected>
+    <Stack.Protected guard={!isSignedIn && destination !== 'account-deleted'} redirectTo={redirectTo}>
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+    </Stack.Protected>
+    <Stack.Protected guard={!!isSignedIn && ['app', 'create-or-join', 'select-household', 'complete-profile'].includes(destination)} redirectTo={redirectTo}>
+      <Stack.Screen name="delete-account" options={{ title: 'Delete account', headerBackButtonDisplayMode: 'minimal', headerStyle: { backgroundColor: theme.surface }, headerTintColor: theme.text, contentStyle: { backgroundColor: theme.screen } }} />
     </Stack.Protected>
     <Stack.Protected guard={!!isSignedIn && destination === 'app'} redirectTo={redirectTo}>
       <Stack.Screen name="(app)" options={{ headerShown: false }} />

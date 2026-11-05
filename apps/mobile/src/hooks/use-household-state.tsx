@@ -1,3 +1,6 @@
+import { deletionApi, DeletionError } from '@/features/account-deletion/api';
+import { loadDeletionReceipt, clearDeletionReceipt } from '@/features/account-deletion/receipt';
+import { clearAccountDeviceData } from '@/features/account-deletion/device-cleanup';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth, useClerk } from '@clerk/expo';
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -6,7 +9,7 @@ import { ApiError, api, type Household, type Me } from '@/lib/api';
 import { getStartupDiagnostics } from '@/lib/startup-diagnostics';
 
 const SELECTED_HOUSEHOLD_KEY = 'meal-planner:selected-household-id';
-export type AppDestination = 'loading' | 'signed-out' | 'api-error' | 'complete-profile' | 'create-or-join' | 'select-household' | 'app';
+export type AppDestination = 'account-deleted' | 'loading' | 'signed-out' | 'api-error' | 'complete-profile' | 'create-or-join' | 'select-household' | 'app';
 export type HouseholdSelectionResult =
   | { status: 'selected'; household: Household }
   | { status: 'cancelled'; reason: 'signed-out' | 'signing-out' | 'busy' | 'refreshing' | 'not-a-member' | 'stale' }
@@ -18,6 +21,9 @@ const HouseholdStateContext = createContext<HouseholdState | null>(null);
 function useHouseholdStateValue() {
   const { getToken, isLoaded, isSignedIn, sessionId, userId } = useAuth();
   const { signOut: clerkSignOut } = useClerk();
+  const deletedSubject = useRef<string | null>(null);
+  const currentAuth = useRef({ userId, sessionId });
+  useLayoutEffect(() => { currentAuth.current = { userId, sessionId }; }, [userId, sessionId]);
   const latestGetToken = useRef(getToken);
   const refreshVersion = useRef(0);
   const sessionIdentity = JSON.stringify([isSignedIn, userId ?? null, sessionId ?? null]);
@@ -32,6 +38,7 @@ function useHouseholdStateValue() {
   const membershipRevision = useRef(0);
   const meRef = useRef<Me | null>(null);
   const preferenceQueue = useRef<Promise<void>>(Promise.resolve());
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
   const [selectedHousehold, setSelectedHousehold] = useState<Household | null>(null);
   const [destination, setDestination] = useState<AppDestination>('loading');
@@ -89,6 +96,9 @@ function useHouseholdStateValue() {
 
   useLayoutEffect(() => {
     if (sessionIdentityRef.current === sessionIdentity) return;
+    const previousActor = meRef.current?.user.id;
+    const previousHomes = meRef.current?.households.map(home => home.id) ?? [];
+    if (!isSignedIn && previousActor) void clearAccountDeviceData(previousActor, previousHomes).catch(() => undefined);
     sessionIdentityRef.current = sessionIdentity;
     setActiveStateIdentity(sessionIdentity);
     sessionIsSignedIn.current = isSignedIn;
@@ -104,8 +114,11 @@ function useHouseholdStateValue() {
     setIsSwitchingHousehold(false);
     refreshVersion.current += 1;
     refreshInFlight.current = null;
-    if (isSignedIn) signOutStarted.current = false;
-  }, [changeDestination, isSignedIn, sessionIdentity]);
+    if (isSignedIn) {
+      signOutStarted.current = false;
+      if (deletedSubject.current && userId !== deletedSubject.current) { setAccountDeleted(false); deletedSubject.current = null; }
+    }
+  }, [changeDestination, isSignedIn, sessionIdentity, userId]);
 
   const commitMe = useCallback((nextMe: Me | null) => {
     meRef.current = nextMe;
@@ -115,6 +128,45 @@ function useHouseholdStateValue() {
   const commitSelectedHousehold = useCallback((household: Household | null) => {
     setSelectedHousehold(household);
   }, []);
+
+  const acceptAccountDeletion = useCallback(async (expectedUserId?: string, expectedSessionId?: string) => {
+    if (expectedUserId && currentAuth.current.userId && (currentAuth.current.userId !== expectedUserId || currentAuth.current.sessionId !== expectedSessionId)) return;
+    const captured = currentAuth.current;
+    const stillCurrent = () => !currentAuth.current.userId || (currentAuth.current.userId === captured.userId && currentAuth.current.sessionId === captured.sessionId);
+    deletedSubject.current = expectedUserId ?? captured.userId ?? null;
+    const actorId = meRef.current?.user.id;
+    const householdIds = meRef.current?.households.map(home => home.id) ?? [];
+    signOutStarted.current = true;
+    selectionGeneration.current += 1; refreshVersion.current += 1;
+    refreshInFlight.current = null; switchOperation.current += 1;
+    setAccountDeleted(true); commitMe(null); commitSelectedHousehold(null);
+    changeDestination('account-deleted');
+    await clearStoredHouseholdId().catch(() => undefined);
+    if (!stillCurrent()) return;
+    const saved = await loadDeletionReceipt();
+    const pending = saved?.userId === deletedSubject.current ? saved : null;
+    if (!stillCurrent()) return;
+    await clearAccountDeviceData(actorId ?? pending?.actorId, [...householdIds, ...(pending?.householdIds ?? [])]).catch(() => undefined);
+    if (!stillCurrent()) return;
+    await clerkSignOut(captured.sessionId ? { sessionId: captured.sessionId } : undefined).catch(() => undefined);
+  }, [changeDestination, clearStoredHouseholdId, clerkSignOut, commitMe, commitSelectedHousehold]);
+  const finishAccountDeletion = useCallback(async () => {
+    await clerkSignOut();
+    await clearDeletionReceipt();
+    setAccountDeleted(false); changeDestination('signed-out');
+  }, [changeDestination, clerkSignOut]);
+  useEffect(() => {
+    if (!isLoaded) return;
+    let active = true;
+    void loadDeletionReceipt().then(async pending => {
+      if (!pending || (isSignedIn && pending.userId !== userId)) return;
+      if (pending.accepted) { if (active) void acceptAccountDeletion(pending.userId, pending.sessionId); return; }
+      // A stored pre-submit receipt also recovers a lost confirmation response.
+      try { await deletionApi.status(pending.receipt); if (active) void acceptAccountDeletion(pending.userId, pending.sessionId); }
+      catch (error) { if (!(error instanceof DeletionError) || error.code !== 'ACCOUNT_DELETION_RECEIPT_INVALID') return; }
+    });
+    return () => { active = false; };
+  }, [acceptAccountDeletion, isLoaded, isSignedIn, userId]);
 
   const select = useCallback(async (householdId: string): Promise<HouseholdSelectionResult> => {
     if (!sessionIsSignedIn.current) return { status: 'cancelled', reason: 'signed-out' };
@@ -248,7 +300,9 @@ function useHouseholdStateValue() {
       return nextMe;
     } catch (error) {
       if (isCurrentRefresh()) {
-        if (error instanceof ApiError && error.code === 'DISPLAY_NAME_REQUIRED') {
+        if (error instanceof ApiError && error.code === 'ACCOUNT_DELETED') {
+          void acceptAccountDeletion();
+        } else if (error instanceof ApiError && error.code === 'DISPLAY_NAME_REQUIRED') {
           validatedSessionIdentity.current = null;
           commitMe(null);
           commitSelectedHousehold(null);
@@ -261,7 +315,7 @@ function useHouseholdStateValue() {
     } finally {
       if (refreshInFlight.current === version) refreshInFlight.current = null;
     }
-  }, [changeDestination, clearStoredHouseholdId, commitMe, commitSelectedHousehold, diagnostics, isSignedIn, readStoredHouseholdId, reconcileStoredHouseholdId, sessionIdentity]);
+  }, [acceptAccountDeletion, changeDestination, clearStoredHouseholdId, commitMe, commitSelectedHousehold, diagnostics, isSignedIn, readStoredHouseholdId, reconcileStoredHouseholdId, sessionIdentity]);
 
   const accessRequests = useRef(new Map<string, Promise<void>>());
   const refreshAccess = useCallback((householdId: string): Promise<void> => {
@@ -326,16 +380,17 @@ function useHouseholdStateValue() {
 
   const identityTransitioning = sessionIdentity !== activeStateIdentity;
   return {
-    destination: identityTransitioning ? (isSignedIn ? 'loading' : 'signed-out') : destination,
+    destination: accountDeleted ? 'account-deleted' as const : identityTransitioning ? (isSignedIn ? 'loading' : 'signed-out') : destination,
+    acceptAccountDeletion, finishAccountDeletion,
     getToken,
     refreshAccess,
-    households: identityTransitioning ? [] : me?.households ?? [],
+    households: accountDeleted || identityTransitioning ? [] : me?.households ?? [],
     isSigningOut,
     isSwitchingHousehold: identityTransitioning ? false : isSwitchingHousehold,
-    me: identityTransitioning ? null : me,
+    me: accountDeleted || identityTransitioning ? null : me,
     refresh,
     select,
-    selectedHousehold: identityTransitioning ? null : selectedHousehold,
+    selectedHousehold: accountDeleted || identityTransitioning ? null : selectedHousehold,
     signOut,
     signOutError,
   };

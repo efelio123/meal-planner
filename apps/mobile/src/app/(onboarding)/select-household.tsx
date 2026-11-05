@@ -1,3 +1,4 @@
+import { DeleteAccountAction } from '@/features/account-deletion/delete-account-action';
 import { visualStyles } from '@/components/visual-roles';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -43,6 +44,7 @@ export default function SelectHousehold() {
           </View>
         ))}
         {error ? <ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText> : null}
+        <DeleteAccountAction />
         <SignOutAction />
       </View>
     </Screen>

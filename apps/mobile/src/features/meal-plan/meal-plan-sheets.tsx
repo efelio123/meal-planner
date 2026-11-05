@@ -99,7 +99,7 @@ export function MealPlanAddSheet({ householdId, windowStart, dates, initialDate,
   const latestContextScope = useRef(scope);
   useLayoutEffect(() => { mountedScope.current = expectedScope; latestContextScope.current = context.scope; }, [context.scope, expectedScope]);
   const isCurrent = useCallback(() => mountedScope.current === expectedScope && latestContextScope.current === expectedScope && selectedHousehold?.id === householdId, [expectedScope, householdId, selectedHousehold?.id]);
-  const filtered = useMemo(() => recipes.filter((recipe) => recipe.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query, recipes]);
+  const filtered = useMemo(() => recipes.filter((recipe) => !recipe.needs_review && recipe.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query, recipes]);
 
   useEffect(() => {
     let active = true;
@@ -244,7 +244,7 @@ export function MealPlanEditSheet({ householdId, dates, entry, onSave, onRemove,
   const latestContextScope = useRef(scope);
   useLayoutEffect(() => { latestContextScope.current = context.scope; }, [context.scope]);
   const isCurrent = () => scope === expectedScope && latestContextScope.current === expectedScope && selectedHousehold?.id === householdId;
-  const filtered = useMemo(() => recipes.filter((recipe) => recipe.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query, recipes]);
+  const filtered = useMemo(() => recipes.filter((recipe) => !recipe.needs_review && recipe.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [query, recipes]);
   const selectedRecipe = recipes.find((recipe) => recipe.id === recipeId);
   const selectedRecipeName = selectedRecipe?.name ?? entry.recipe_name ?? 'Recipe';
   useEffect(() => {
