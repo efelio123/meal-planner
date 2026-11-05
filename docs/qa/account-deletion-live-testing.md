@@ -1,5 +1,9 @@
 # Isolated live account deletion acceptance — November 5, 2026
 
+**Current status: the completed disposable environment is fully torn down at
+Felipe's request. Ports, private configuration, tasks and accounts described below
+are historical test records, not active services.**
+
 Felipe approved the test-server/retry setup and disposable-account acceptance.
 This is a separate test environment, not a family/public rollout.
 
@@ -289,3 +293,23 @@ access restrictions; no bypass is attempted and raw-file/Keychain audit remains
 unrun. Accepted UI plus 15 passing native Swift tests do not imply direct file
 inspection, physical offline-pending, Calendar-secret or Android acceptance.
 See `account-deletion-native-phone.md` for the detailed final record.
+
+
+## Final cleanup - November 5
+
+Felipe requests teardown after accepted web/Expo/native iPhone tests. All prepared
+provider identities are confirmed absent, with the remaining metadata-verified
+successor fixture removed administratively as disposable setup. No deletion job
+is pending. Only the recorded test process trees and named retry task are removed.
+The named/labelled loopback55438 PostgreSQL container and exclusively owned data
+volume are deleted; no family/development database is a cleanup target.
+
+The separate native test app/widgets, its two local profiles, isolated Mac build
+and current-run simulator artifacts are removed; the original family app and
+Serve routing/health remain intact. Only owned temporary Windows private config,
+key copies, logs, source archive, review images/QR and test-host build outputs
+are removed. The local generated website returns to its unconfigured account
+state. Normal development API8000 and Expo8081 retain their original PIDs. Code,
+plans, QA records and shared developer/signing tools remain. Exact teardown and
+its distinction from widget retention on account deletion are documented in
+`account-deletion-native-phone.md`.

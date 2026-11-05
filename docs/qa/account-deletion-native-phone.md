@@ -1,5 +1,9 @@
 # Isolated native phone account-deletion / widget acceptance
 
+**Current status: accepted; temporary native test environment fully cleaned up
+on November 5 at Felipe's request. The test app/build paths/accounts below are
+historical evidence, not active resources.**
+
 November 5, 2026. Felipe requests a native test without affecting family data and
 confirms the Mac and his iPhone are available. The Mac is reconnected using its
 current LAN address and verified SSH host key. The separate native test app is
@@ -136,3 +140,34 @@ The completed one-shot signing job was already removed. Both family and test
 apps remain installed; no app/widget is uninstalled as part of account cleanup.
 The test app/widgets remain signed out with their test API connection retired.
 No family database migration, data write or family app replacement occurred.
+
+
+## Explicit teardown after acceptance - November 5
+
+Felipe requests cleanup once testing is complete. The separate test app is
+uninstalled by its exact test bundle ID; its Home Screen widgets are removed as
+part of that deliberate app uninstall. Family app presence and original private
+Serve routing/health are verified afterward. This teardown is separate from the
+accepted account-deletion behavior, which retained all three placed widgets.
+
+Only the two matching local test provisioning profiles, the owned current-run
+simulator artifacts and the verified isolated Mac build/source directory are
+removed. Shared signing identities/Keychain ACLs, family profiles, source projects
+and development tooling are preserved. Apple-side identifier registrations are
+not revoked; no shared signing credential is removed.
+
+All four prepared Development identities are confirmed absent. Three disappeared
+through the accepted product deletion flows; the remaining successor fixture is
+removed during explicit test-environment teardown only after exact stored subject,
+verified test email and run metadata checks. It is not a family/operator account
+cleanup procedure. Zero deletion jobs are pending before shutdown.
+
+The owned Windows API8001, Expo8082, web4181 and child processes are stopped, and
+the named five-minute retry task is stopped/unregistered. The exact label/port-
+verified PostgreSQL container and its exclusively owned anonymous data volume
+are removed. Ordinary API8000 and Expo8081 retain the exact same listener PIDs.
+Private test environment copies/keys/logs/identities, native source archive,
+obsolete review images/QR and generated Android test-host build outputs are
+removed. Generated website output is rebuilt with account integration disabled,
+so it no longer targets the retired test API. Source commits and QA evidence in
+this repository are retained. Future testing must create a new scoped environment.

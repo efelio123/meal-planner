@@ -110,7 +110,12 @@ pending jobs are verified. The owned temporary test route/tunnel are removed;
 original family routing is restored and healthy. Raw widget-file/Keychain audit
 is unrun because iOS denies direct access to that path; Calendar-secret, Android,
 accessibility and final release checks retain their separate gates. See
-`docs/qa/account-deletion-native-phone.md`. Clerk test-mode codes do not prove real email
+`docs/qa/account-deletion-native-phone.md`. Felipe then requests full test teardown: the
+separate test app/widgets, fixture identities, disposable database/volume,
+isolated servers/retry task and owned build/config artifacts are removed.
+Family app/data/routing and ordinary API8000/Expo8081 are preserved; the original
+family API remains healthy. The source/QA record is retained, with no active
+account-deletion acceptance environment left running. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 
