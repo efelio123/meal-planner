@@ -1,7 +1,7 @@
 # Meal Planner website
 
 The approved apricot/chocolate/navy product site and independent fictional demo.
-Requires Node 22+. No dependency installation, API, database, or `.env` is needed.
+Requires Node 22+. The marketing pages and demo need no dependency installation, API, database, or `.env`.
 
 ```bash
 cd apps/web
@@ -58,3 +58,23 @@ state, never other local storage. No database tests are needed for this slice.
 
 Copy is a draft for Felipe's later editing. There are no invented ratings,
 testimonials, public-download badges, pricing, or engineering-case-study pages.
+
+## Real account deletion (separate from the demo)
+
+`/delete-account/` is an account-only flow with existing-account Clerk sign-in,
+reviewed ownership/content choices, fresh identity verification and recoverable
+pending/completed status. It never reads or writes the fictional demo storage.
+With neither public configuration variable set, it shows a private-testing setup
+message. To enable it, configure both `WEB_PUBLIC_CLERK_PUBLISHABLE_KEY` and
+`WEB_PUBLIC_API_BASE_URL` when building/running the server; partial or unsafe
+configuration fails the build. Only public values reach `assets/account/config.js`.
+Clerk browser/UI bundles are pinned; tokens stay in memory, with a separate
+limited read-only receipt in sessionStorage. No raw tokens/household data are
+saved by our code. The account route has an exact-origin CSP; marketing/demo
+retain their offline policy. Verify the static host applies generated `_headers`.
+
+API, Clerk origins, scheduling, backup and deployment gates are documented in
+`../../docs/qa/account-deletion-operations.md`. Public hosting is still separate.
+For a browser UI rehearsal with fictional accounts and a mocked provider only:
+`node tests/fixtures/browser-server.js` (loopback port 4182). The fixture never
+ships in `dist`, has no real credentials/database, and is not a live-auth test.

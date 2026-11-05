@@ -269,3 +269,21 @@ body{margin:0;background:#E2C4A6}
 
 
 
+
+#mp-product-site .mp-account {padding-bottom:80px}
+#mp-product-site .mp-account-content {display:grid;gap:24px;margin:30px 0;max-width:760px}
+#mp-product-site .mp-account-card {border:1px solid var(--mp-ink,#56352D);border-radius:16px;padding:24px}
+#mp-product-site .mp-account-card h2 {font-size:24px;line-height:1.3;margin:0 0 16px}
+#mp-product-site .mp-account-check {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;cursor:pointer;font-size:17px;line-height:1.5}
+#mp-product-site .mp-account-check input {flex:none;width:24px;height:24px;accent-color:#56352D}
+#mp-product-site #account-flow > .mp-button {margin:8px 12px 8px 0}
+#mp-product-site .mp-account label:not(.mp-account-check) {display:grid;gap:10px;font-size:17px}
+#mp-product-site .mp-account select,#mp-product-site .mp-account input:not([type=checkbox]) {max-width:100%;min-height:48px;font:inherit;padding:10px;border-radius:8px;border:1px solid #56352D;background:#fff8f0;color:#2A3244}
+#mp-product-site .mp-account form {display:grid;gap:18px;max-width:500px;margin:24px 0}
+#mp-product-site .mp-delete-button {background:#833e36;color:#fff8f0}
+#mp-product-site .mp-account-error {color:#833e36;font-weight:600}
+#mp-product-site .mp-account button:disabled {opacity:.55;cursor:default}
+
+#mp-product-site .mp-account-confirm {max-width:min(540px,calc(100vw - 32px));box-sizing:border-box;border:1px solid #56352D;border-radius:16px;padding:28px;background:#fff8f0;color:#2A3244}
+#mp-product-site .mp-account-confirm::backdrop {background:rgb(42 50 68 / 60%)}
+#mp-product-site .mp-account-confirm .mp-button {margin:8px 12px 0 0}

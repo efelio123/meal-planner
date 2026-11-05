@@ -78,7 +78,7 @@ test('build generates all real routes, self-hosted assets and isolation policy',
   async function walk(dir) { for (const f of await readdir(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) await walk(p); else files.push(p); } }
   await walk(output);
   assert.ok(files.every(f => !/\.env|\.sql|\.sqlite|\.dump|\.pem|\.key|node_modules/iu.test(f)));
-  for (const file of files.filter(f => f.endsWith('.js'))) {
+  for (const file of files.filter(f => f.endsWith('.js') && !f.includes(`${path.sep}account${path.sep}`))) {
     const source = await readFile(file, 'utf8');
     assert.ok(!/fetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|window\.openai|EXPO_PUBLIC|@clerk|\/v1\//u.test(source), `Runtime isolation: ${file}`);
     execFileSync(process.execPath, ['--check', file]);

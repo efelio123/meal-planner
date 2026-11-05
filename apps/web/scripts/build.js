@@ -2,17 +2,20 @@ import { readFile, writeFile, mkdir, cp, readdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { icon } from '../src/site/icons.js';
+import { accountConfig, accountPolicy, offlinePolicy } from './account-config.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const output = path.join(root, 'dist');
 const routes = {
+  'delete-account': ['/delete-account/', 'Delete account — Meal Planner', 'Securely review and delete your Meal Planner account without reinstalling the app.'],
   home: ['/', 'Meal Planner — Dinner, decided.', 'Plan your family’s meals ahead of time and build the shopping list around them. When evening comes, you already know what’s for dinner.'],
   features: ['/features/', 'Features — Meal Planner', 'Save your family’s favorite recipes, plan when to cook them, and build a shared shopping list around what you’re missing. Everything connected before the week gets busy.'],
   demo: ['/demo/', 'Try the demo — Meal Planner', 'Explore a fictional sample household. Create recipes, plan meals, and build your shopping list.'],
   story: ['/story/', 'Our story — Meal Planner', 'Meal Planner started with a familiar after-work question: what are we going to eat?'],
   faq: ['/faq/', 'Questions — Meal Planner', 'Answers about recipes, household sharing, the sample demo, and app availability.'],
 };
-export async function build() {
+export async function build(env = process.env) {
+  const config = accountConfig(env);
   // Delete only this script's resolved generated dist, never a computed workspace root.
   if (path.dirname(output) !== path.resolve(root) || path.basename(output) !== 'dist') throw new Error('Unsafe output target');
   await rm(output, { recursive: true, force: true });
@@ -24,6 +27,8 @@ export async function build() {
   await cp(path.join(root, 'src/demo'), path.join(output, 'assets/demo'), { recursive: true });
   await mkdir(path.join(output, 'assets/site'), { recursive: true });
   await cp(path.join(root, 'src/site/icons.js'), path.join(output, 'assets/site/icons.js'));
+  await cp(path.join(root, 'src/account'), path.join(output, 'assets/account'), { recursive: true });
+  await writeFile(path.join(output, 'assets/account/config.js'), `export default ${JSON.stringify(config)};\n`);
   const icons = [];
   for (const file of (await readdir(path.join(root, 'public/icons'))).filter(f => f.endsWith('.svg'))) {
     const source = await readFile(path.join(root, 'public/icons', file), 'utf8');
@@ -38,7 +43,7 @@ export async function build() {
   for (const [page, [route, title, description]] of Object.entries(routes)) {
     const content = await readFile(path.join(root, `src/site/pages/${page}.html`), 'utf8');
     let html = layout.replace('{{content}}', content).replaceAll('{{title}}', title).replaceAll('{{description}}', description)
-      .replace('{{scripts}}', page === 'demo' ? '<script type="module" src="/assets/demo/app.js"></script>' : '')
+      .replace('{{scripts}}', page === 'demo' ? '<script type="module" src="/assets/demo/app.js"></script>' : page === 'delete-account' ? '<script type="module" src="/assets/account/app.js"></script>' : '')
       .replace('{{featuresCurrent}}', page === 'features' ? 'aria-current="page"' : '')
       .replace('{{storyCurrent}}', page === 'story' ? 'aria-current="page"' : '')
       .replace('{{demoCurrent}}', page === 'demo' ? 'aria-current="page"' : '');
@@ -46,12 +51,21 @@ export async function build() {
       if (!icons.some(i => i.startsWith(`<symbol id="${name}"`))) throw new Error(`Missing icon ${name}`);
       return icon(name);
     });
+    if (page === 'delete-account') html = html.replace(offlinePolicy, accountPolicy(config));
     const directory = path.join(output, route);
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, 'index.html'), html);
   }
   await writeFile(path.join(output, '404.html'), layout.replace('{{content}}', '<section class="mp-page-intro mp-width"><h1>That page isn’t here.</h1><p><a class="mp-text-link" href="/">Head back to Meal Planner</a></p></section>').replaceAll('{{title}}', 'Page not found — Meal Planner').replaceAll('{{description}}', 'Page not found').replace('{{scripts}}', '').replaceAll(/\{\{\w+Current\}\}/gu, '').replace('</head>', '<meta name="robots" content="noindex"></head>').replace(/<i data-lucide="([a-z-]+)" aria-hidden="true"><\/i>/gu, (_, name) => icon(name)));
-  await writeFile(path.join(output, '_headers'), "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n");
+  const headers = ["/*", "  X-Content-Type-Options: nosniff", "  Referrer-Policy: no-referrer", "  X-Frame-Options: DENY", "  Cache-Control: no-store"];
+  // No global CSP that would intersect with and disable account authentication.
+  // Each document also carries its matching meta policy as defense in depth.
+  for (const [page, [route]] of Object.entries(routes)) {
+    const policy = (page === 'delete-account' ? accountPolicy(config) : offlinePolicy) + "; frame-ancestors 'none'";
+    for (const target of route === '/' ? ['/', '/index.html'] : [route + '*']) headers.push(target, `  Content-Security-Policy: ${policy}`);
+  }
+  headers.push('/404.html', `  Content-Security-Policy: ${offlinePolicy}; frame-ancestors 'none'`);
+  await writeFile(path.join(output, '_headers'), headers.join('\n') + '\n');
   return output;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
