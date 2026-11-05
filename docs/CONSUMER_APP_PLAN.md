@@ -95,7 +95,12 @@ Installed-native widget/cache and Calendar-secret cleanup, Android acceptance
 and public release/deployment gates remain pending. Account cleanup preserves placed
 Home Screen widgets: clear household data/pending actions/credentials and show
 an Open Meal Planner to sign in state. Server widget-device removal revokes
-access rather than removing the OS widget; native review must verify this. Clerk test-mode codes do not prove real email
+access rather than removing the OS widget; native review must verify this. Felipe approves the
+signed-out presentation follow-up, implemented in both native stores/renderers.
+Android core/renderer compile and 10 real native tests pass, plus 16 focused JS
+cleanup/controller tests. Swift source/tests are updated; iOS compile/XCTest is
+unrun while the Mac is unreachable. No installed phone update or widget visual
+acceptance is claimed; a native rebuild remains necessary. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 

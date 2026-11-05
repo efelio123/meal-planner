@@ -61,6 +61,37 @@ class WidgetStoreTests {
             assertEquals(0,store.pending(config).size)
         }
     }
+    @Test fun accountSignOutClearsWidgetDataAndReopensInSignedOutState() {
+        val(config,snapshot)=binding()
+        val generation=config.text("generation")
+        WidgetStore(context).use { store ->
+            store.enqueue(generation,"item",1)
+            store.select(generation,"plan",0)
+            store.verifySession(null)
+        }
+        WidgetStore(context).use { store ->
+            val state=store.presentation()
+            assertTrue(state.getBoolean("signed_out"))
+            assertFalse(state.getBoolean("enabled"))
+            assertEquals(0,state.getInt("pending_count"))
+            assertFalse(state.has("snapshot"))
+            assertEquals(0,state.getJSONObject("config").length())
+            try { store.commit(config,snapshot,emptyList(),false);fail("Old responses must stay fenced") } catch(_:WidgetStale) { }
+            try { store.enqueue(generation,"item",1);fail("Old taps must stay fenced") } catch(_:WidgetStale) { }
+            assertTrue(store.revocations().any { it.first==generation })
+            store.verifySession(session)
+            assertFalse(store.presentation().getBoolean("signed_out"))
+            assertFalse(store.presentation().has("snapshot"))
+        }
+    }
+    @Test fun missingBindingWithActiveSessionDoesNotAskToSignInAgain() {
+        WidgetStore(context).use { store ->
+            assertTrue(store.presentation().getBoolean("signed_out"))
+            store.verifySession(session)
+            assertFalse(store.presentation().getBoolean("signed_out"))
+            assertFalse(store.presentation().getBoolean("enabled"))
+        }
+    }
     @Test fun sessionAndHouseholdChangesFenceLateWork() {
         val(config,snapshot)=binding()
         WidgetStore(context).use { store ->

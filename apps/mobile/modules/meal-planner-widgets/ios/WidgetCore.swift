@@ -242,7 +242,7 @@ final class WidgetStore {
       let expired=(widgetDate(config["expires_at"]) ?? .distantPast)<=now
       let cached=widgetJSON(try get(db,"snapshot")) ?? [:]
       let selected=WidgetPlanDay(snapshot:cached,selected:try get(db,"selected_plan_date"),selectedOn:try get(db,"selected_plan_on"),selectedZone:try get(db,"selected_plan_zone"),now:now)
-      var result:WidgetJSON=["available":true,"enabled":!config.isEmpty,"needs_reconnect":error=="reconnect" || (config["registered"] as? Bool == true && expired),
+      var result:WidgetJSON=["available":true,"enabled":!config.isEmpty,"signed_out":try get(db,"scope")==nil,"needs_reconnect":error=="reconnect" || (config["registered"] as? Bool == true && expired),
         "pending_count":try sql(db,"SELECT id FROM outbox").count,"state":error,"view":try get(db,"view") ?? "shopping","day":selected.index,"config":config]
       for size in [3,7] { result["shopping_page_\(size)"]=Int(try get(db,"shopping_page_\(size)") ?? "0") ?? 0 }
       if !expired && error != "reconnect", let snapshot=widgetJSON(try get(db,"snapshot")) { result["snapshot"]=snapshot }

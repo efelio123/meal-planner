@@ -219,3 +219,33 @@ not claim that wording was implemented or physically reviewed. The next native
 pass must verify placement retention, no prior snapshot/pending data and the
 correct sign-in action on both platforms. Deleted server widget-device rows in
 the acceptance results refer to credentials/bindings, not Home Screen objects.
+
+
+## Signed-out widget presentation implementation - November 5
+
+Felipe approves implementation of the widget-presence clarification. On the
+existing account-deletion branch, both native stores expose signed_out from
+absence of a verified session scope. Both renderers use it before shopping/count
+content: small shows Sign in / Open Meal Planner; medium and large show the
+sign-in instruction and app action. Existing auth-gated links are reused, and
+provider/kind identifiers and OS widget placement are unchanged. Active-session
+setup/reconnect states remain distinct from sign-out.
+
+Native regressions exercise real reset/reopen, empty config/snapshot/outbox,
+queued revocation and rejection of late responses/old taps; a new session does
+not recover prior data. A separate test distinguishes a signed-in session with
+no binding from a signed-out session.
+
+- Android isolated production-renderer/core and instrumentation APKs compile.
+  All **10 Android instrumentation tests pass** on a fresh headless Android37.0
+  x86_64 emulator using real SQLite/Keystore (2.571 seconds). Only disposable
+  test-host APKs are installed there; no phone/consumer app is updated.
+- Focused JS cleanup/controller checks: **2 suites / 16 tests pass**. Diff check
+  passes. These are the checks for this native follow-up; earlier full API and
+  mobile suites are historical and not rerun for this presentation change.
+- Swift core/renderer and XCTest regressions are updated, but **iOS build/XCTest
+  are unrun**: the prior Mac LAN SSH connection times out and the Windows
+  Tailscale client has no active state. No remote family services were touched.
+- Widget placement, all-size physical geometry and opening sign-in on installed
+  iPhone/Android builds remain unrun. Expo Go cannot show these native changes;
+  native rebuilds are required before accepting this UI on phones.

@@ -37,6 +37,33 @@ final class WidgetStoreTests:XCTestCase {
     XCTAssertNil(try store.context());XCTAssertEqual(try store.presentation()["pending_count"] as? Int,0)
     XCTAssertTrue(try store.revocations().contains { $0["generation"]==config["generation"] as? String })
   }
+  func testAccountSignOutClearsWidgetDataAndReopensInSignedOutState() throws {
+    let(store,config,snapshot)=try setupBinding()
+    let generation=config["generation"] as! String
+    try store.enqueue(generation,"item",1)
+    try store.select(generation,"plan",0)
+    try store.verifySession(nil)
+    let state=try WidgetStore().presentation()
+    XCTAssertEqual(state["signed_out"] as? Bool,true)
+    XCTAssertEqual(state["enabled"] as? Bool,false)
+    XCTAssertEqual(state["pending_count"] as? Int,0)
+    XCTAssertNil(state["snapshot"])
+    XCTAssertTrue((state["config"] as? WidgetJSON)?.isEmpty == true)
+    XCTAssertThrowsError(try store.commit(config,snapshot,[],false))
+    XCTAssertThrowsError(try store.enqueue(generation,"item",1))
+    XCTAssertTrue(try store.revocations().contains { $0["generation"]==generation })
+    try store.verifySession(session)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,false)
+    XCTAssertNil(try store.presentation()["snapshot"])
+  }
+  func testMissingBindingWithAnActiveSessionDoesNotAskToSignInAgain() throws {
+    let store=try WidgetStore()
+    try store.verifySession(nil)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,true)
+    try store.verifySession(session)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,false)
+    XCTAssertEqual(try store.presentation()["enabled"] as? Bool,false)
+  }
   func testOldScopeResponsesAndTapsCannotMutateNewScope() throws {
     let(store,config,snapshot)=try setupBinding()
     try store.activate(session+"|another-home")

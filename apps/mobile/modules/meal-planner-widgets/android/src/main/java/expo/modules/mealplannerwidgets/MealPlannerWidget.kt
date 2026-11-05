@@ -129,7 +129,15 @@ class MealPlannerWidget:GlanceAppWidget() {
             }
             fun view(mode:String,day:Int)=actionRunCallback<WidgetViewAction>(actionParametersOf(generationKey to generation,modeKey to mode,dayKey to day))
             Column(GlanceModifier.fillMaxSize().background(surface).padding(12.dp)) {
-                if(small) {
+                if(state.optBoolean("signed_out")) {
+                    Text("Sign in",modifier=GlanceModifier.clickable(open(false)),style=TextStyle(color=text,fontSize=if(small) 18.sp else 20.sp,fontWeight=FontWeight.Bold),maxLines=1)
+                    if(small) {
+                        Text("Open Meal Planner",modifier=GlanceModifier.clickable(open(false)),style=TextStyle(color=secondary,fontSize=11.sp),maxLines=2)
+                    } else {
+                        Text("Open Meal Planner to sign in",style=TextStyle(color=secondary,fontSize=13.sp),maxLines=2)
+                        Button("Open Meal Planner",open(false))
+                    }
+                } else if(small) {
                     if(LocalSize.current.height>=110.dp) Text("Shopping",style=TextStyle(color=text,fontSize=13.sp,fontWeight=FontWeight.Bold),maxLines=1)
                     Text(if(snapshot==null) "—" else shopping?.optInt("unpurchased_count").toString(),modifier=GlanceModifier.clickable(open(false)),style=TextStyle(color=text,fontSize=26.sp,fontWeight=FontWeight.Bold),maxLines=1)
                     Text(if(snapshot==null) "Open app" else if(pending>0) "$pending pending" else "items to buy",modifier=GlanceModifier.clickable(open(false)),style=TextStyle(color=secondary,fontSize=11.sp),maxLines=1)

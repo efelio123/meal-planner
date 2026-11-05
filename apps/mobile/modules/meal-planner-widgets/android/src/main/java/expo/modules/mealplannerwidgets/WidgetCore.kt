@@ -152,7 +152,7 @@ internal class WidgetStore(context:Context):SQLiteOpenHelper(context,widgetDatab
         val count=db.rawQuery("SELECT count(*) FROM outbox",null).use { it.moveToFirst();it.getInt(0) }
         val cached=json(get(db,"snapshot")) ?: JSONObject()
         val day=WidgetPlanDay.index(cached,get(db,"selected_plan_date"),get(db,"selected_plan_on"),get(db,"selected_plan_zone"),now)
-        JSONObject().put("available",true).put("enabled",config.length()>0).put("config",config)
+        JSONObject().put("available",true).put("enabled",config.length()>0).put("signed_out",get(db,"scope")==null).put("config",config)
             .put("needs_reconnect",error=="reconnect" || (config.optBoolean("registered") && expired))
             .put("pending_count",count).put("pending_items",JSONArray().apply {
                 db.rawQuery("SELECT item FROM outbox",null).use { c -> while(c.moveToNext()) put(c.getString(0)) }

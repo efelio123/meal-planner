@@ -105,7 +105,17 @@ struct MealWidgetContent:View {
   }
   var body:some View {
     Group {
-      if family == .systemSmall {
+      if entry.state["signed_out"] as? Bool == true {
+        VStack(alignment:family == .systemSmall ? .leading:.center,spacing:8) {
+          Image(systemName:"person.crop.circle").font(.title2)
+          Text("Sign in").font(.headline)
+          if family == .systemSmall {
+            Text("Open Meal Planner").font(.caption)
+          } else {
+            Link("Open Meal Planner to sign in",destination:shoppingURL).font(.caption)
+          }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:family == .systemSmall ? .leading:.center)
+      } else if family == .systemSmall {
         VStack(alignment:.leading,spacing:6) {
           Label("Shopping",systemImage:"cart").font(.caption)
           Text(shopping["unpurchased_count"].map { String(describing:$0) } ?? "—").font(.system(size:42,weight:.semibold,design:.rounded))
@@ -135,7 +145,7 @@ struct MealWidgetContent:View {
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
       }
     }.foregroundStyle(color("text")).containerBackground(color("surface"),for:.widget)
-      .widgetURL(family == .systemSmall ? shoppingURL : entry.state["view"] as? String == "plan" ? planURL:shoppingURL)
+      .widgetURL(entry.state["signed_out"] as? Bool == true || family == .systemSmall ? shoppingURL : entry.state["view"] as? String == "plan" ? planURL:shoppingURL)
   }
   @ViewBuilder private var shoppingView:some View {
     let rows=shopping["items"] as? [WidgetJSON] ?? []
