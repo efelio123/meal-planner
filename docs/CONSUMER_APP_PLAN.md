@@ -102,8 +102,14 @@ cleanup/controller tests. After Mac reconnection, all 15 updated Swift tests
 pass and an isolated signed native Release compiles. Meal Planner Test is
 installed/launched alongside Felipe's preserved family app with separately
 verified identities/groups and the specifically approved temporary private route
-to the disposable Windows database. No family DB/API update occurs. Physical
-widget/deletion acceptance remains pending; see
+to the disposable Windows database. No family DB/API update occurs. Felipe
+accepts physical small/medium/large widget data/checkoffs and deletion: placements
+remain, old data is replaced by sign-in prompts, widget taps open the test
+sign-in flow, and app reopen stays signed out. Server/provider deletion and zero
+pending jobs are verified. The owned temporary test route/tunnel are removed;
+original family routing is restored and healthy. Raw widget-file/Keychain audit
+is unrun because iOS denies direct access to that path; Calendar-secret, Android,
+accessibility and final release checks retain their separate gates. See
 `docs/qa/account-deletion-native-phone.md`. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.

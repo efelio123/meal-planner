@@ -271,3 +271,21 @@ Planner Test is installed/launched alongside the preserved family app. Physical
 widget/deletion review remains pending; this supersedes the earlier unreachable-
 Mac/unrun-iOS-build status, not the remaining physical acceptance gates.
 See `account-deletion-native-phone.md` for the exact boundary and steps.
+
+
+## Native widget acceptance completed - November 5
+
+Felipe accepts the installed native iPhone test: all three sizes load synthetic
+Shopping/Plan data and checkoffs work, then account deletion preserves widget
+placement with data-free sign-in prompts. Widget taps open the test sign-in flow,
+and app reopen remains signed out. Independent backend/Clerk checks confirm native
+actor/sole-household/membership/device deletion, one completed provider attempt,
+cleared raw provider subject and zero pending jobs.
+
+Only the specifically owned private test route/tunnel are retired; original Mac
+Serve configuration is exactly restored and family health passes. Family and
+test apps remain installed. A raw App Group database copy is denied by iOS path
+access restrictions; no bypass is attempted and raw-file/Keychain audit remains
+unrun. Accepted UI plus 15 passing native Swift tests do not imply direct file
+inspection, physical offline-pending, Calendar-secret or Android acceptance.
+See `account-deletion-native-phone.md` for the detailed final record.

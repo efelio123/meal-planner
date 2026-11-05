@@ -97,3 +97,42 @@ used. Felipe is asked to sign in with the prepared native test identity. Physica
 small/medium/large widget placement, real data load, account deletion, persistent
 signed-out widget UI and deep-link behavior remain pending. Private signing,
 installation, launch and configuration receipts are retained in the isolated root.
+
+
+## Accepted native iPhone review and cleanup - November 5
+
+Felipe confirms sign-in reaches Native widget trial. Small/medium/large test
+widgets load the two synthetic Shopping items/count and planned dinner; a widget
+checkoff updates the test app. Read-only backend baseline confirms one registered
+native binding, Trial soap checked, Trial apples unchecked and one planned meal.
+
+Felipe then completes test-account deletion and explicitly confirms all requested
+checks pass: all three widgets remain placed; signed-out prompts replace the old
+household/items/counts/meals; tapping opens the separate test app sign-in flow;
+closing/reopening preserves sign-out. This is accepted physical iPhone widget
+behavior on the installed native Release from source6fa3042 with test-identity
+label/group overrides. It is not Android physical, light/dark or accessibility
+acceptance.
+
+Independent server/provider verification confirms the native actor, sole test
+household, memberships and widget device rows are absent. The deletion job is
+completed in one attempt with no error and raw provider identifier cleared.
+Structured Clerk resource-not-found verifies provider deletion. No pending
+acceptance-environment deletion job remains.
+
+A supported read-only Devicectl copy of only the test widget App Group is
+attempted for an extra raw-file audit. iOS refuses its top-level store path as
+outside the allowed Library/Documents/tmp directories. No attempt is made to
+bypass that restriction or move production storage for inspection. Raw SQLite
+row/Keychain inspection on this phone is therefore unrun. The actual signed-out
+UI/persistence is accepted above; reset/outbox/late-response behavior is covered
+by the 15 passing real Swift storage tests, not claimed as a physical raw-file
+inspection or physical offline-pending test. Calendar-secret cleanup is separate.
+
+After completion, only the owned temporary HTTPS8443 handler is removed. Exact
+Serve JSON comparison matches the pre-test snapshot, and family443 health
+returns ok. Only the verified loopback8012-to-Windows8001 SSH process is stopped.
+The completed one-shot signing job was already removed. Both family and test
+apps remain installed; no app/widget is uninstalled as part of account cleanup.
+The test app/widgets remain signed out with their test API connection retired.
+No family database migration, data write or family app replacement occurred.
