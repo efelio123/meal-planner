@@ -150,3 +150,30 @@ and device rows are absent.
 The completion screen itself was not observed before the reported redirect;
 that UX, fresh signed-out rendering and the separate phone/native checks retain
 their own acceptance status. No family database/account/app was touched.
+
+
+## Expo sign-in / isolated-server origin follow-up - November 5
+
+Expo Go initially reused a family session, which the prepared-subject fence
+correctly excludes. Felipe then signs out and completes real sign-in with the
+phone test identity. Sanitized temporary diagnostics identify `/v1/me`401 with
+`TOKEN_INVALID_AUTHORIZED_PARTIES`. A diagnostic verification of the prepared
+subject confirms a signed session token with no `azp` and no Origin header;
+Clerk documents that the origin claim may be absent. The observed authenticated
+request reaches the API despite the separate Safari health-check failure report.
+
+Only the private acceptance launcher is adjusted: it retains the normal SDK
+result for browser-origin/cookie requests and unexpected signed origins. A
+missing-origin native bearer may use SDK signature/time/audience/session-type
+verification without the browser-origin option only when its signed subject is
+explicitly allowlisted and `azp` is absent. The normal API subject fence still
+runs. Seven local adapter checks cover valid native/browser behavior, rejection
+of browser headers/cookies, unknown subjects, unexpected signed origin and bad
+signature. The adapter lives beside the private launcher; no repository auth
+code, family API configuration, firewall or installed app changed.
+
+This is an acceptance-server configuration correction, not completion of the
+public mixed web/native auth deployment policy. Production must explicitly
+review and validate native token handling alongside strict web origins before
+rollout. Phone household-load confirmation and deletion are still pending.
+Reference: https://clerk.com/docs/guides/sessions/session-tokens
