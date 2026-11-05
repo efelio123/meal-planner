@@ -17,7 +17,11 @@ from clerk_backend_api.models import ClerkBaseError
 from fastapi import HTTPException
 from sqlalchemy import text
 
-from meal_planner_api.auth import CurrentIdentity, get_clerk_client
+from meal_planner_api.auth import (
+    CurrentIdentity,
+    get_clerk_client,
+    require_isolated_test_subject,
+)
 from meal_planner_api.database import get_engine
 
 AUTHOR_TABLES = (
@@ -102,6 +106,7 @@ def schema_ready(c):
 
 
 def assert_not_deleted(c, identity):
+    require_isolated_test_subject(identity.subject)
     # Backward-compatible while the additive migration has not yet been applied.
     if not schema_ready(c):
         return
@@ -339,6 +344,7 @@ def preview(identity: CurrentIdentity, engine=None):
 
 
 def require_recent(identity):
+    require_isolated_test_subject(identity.subject)
     ages = identity.factor_verification_age
     try:
         profile = get_clerk_client().users.get(
@@ -375,6 +381,7 @@ def require_recent(identity):
 
 def require_provider_absent(identity):
     """Privileged offline remediation only; never a request-body option."""
+    require_isolated_test_subject(identity.subject)
     try:
         get_clerk_client().users.get(
             user_id=identity.subject, timeout_ms=10000, retries=None
@@ -746,10 +753,12 @@ def process_job(job_id, *, engine=None):
         return
     failure = None
     try:
+        require_isolated_test_subject(row["provider_subject"])
         get_clerk_client().users.delete(
             user_id=row["provider_subject"], timeout_ms=10000, retries=None
         )
     except (
+        HTTPException,
         ClerkBaseError,
         httpx.RequestError,
         TimeoutError,

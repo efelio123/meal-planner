@@ -958,3 +958,18 @@ def test_operator_missing_identity_remediation_requires_verified_absence_and_exp
             text("DELETE FROM account_deletions WHERE id=:id"),
             {"id": document["request_id"]},
         )
+
+
+def test_retry_worker_never_calls_provider_for_a_subject_outside_the_test_allowlist(world,monkeypatch):
+    _,identity,_=world.person();preview,choices=review(world,identity)
+    world.provider.users.delete.side_effect=TimeoutError()
+    confirm(world,identity,preview,choices)
+    world.provider.users.delete.reset_mock()
+    monkeypatch.setenv('ACCOUNT_DELETION_TEST_SUBJECTS','different-disposable-subject')
+    monkeypatch.setenv('CLERK_SECRET_KEY','sk_test_not_a_real_key')
+    monkeypatch.setenv('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial')
+    deletion.process_job(preview['request_id'],engine=world.engine)
+    world.provider.users.delete.assert_not_called()
+    with world.engine.connect() as c:
+        row=c.execute(text('SELECT state,last_error FROM account_deletions WHERE id=:id'),{'id':preview['request_id']}).mappings().one()
+        assert row['state']=='pending' and row['last_error']=='provider_rejected'
