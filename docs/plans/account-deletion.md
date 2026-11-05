@@ -1,8 +1,10 @@
 # Account deletion — mobile and website
 
-Status: proposed November 4, 2026; awaiting Felipe's review. Planning only.
-Branch: `codex/account-deletion-plan`, from accepted `4fbcae2`. No implementation,
-configuration, dependency, database, identity-provider or deployment changes.
+Status: implemented locally November 4, 2026; Felipe explicitly assigns implementation to
+this chat ("yep that makes sense, start implementing").
+Planning branch: `codex/account-deletion-plan`. Implementation branch:
+`codex/account-deletion`, preserving accepted `4fbcae2` and the approved plan.
+No family rollout or live identity deletion is authorized by implementation.
 
 ## Goal and confirmed decisions
 
@@ -247,7 +249,7 @@ Required validation:
   lint, full mobile checks and hosted CI on the exact release candidate. Verify
   iPhone/Android with disposable accounts; installed builds/rollout are separate.
 
-## Decisions still proposed for Felipe's review
+## Approved defaults (confirmed before implementation)
 
 1. Delete the household/content when the deleting user is its only active member,
    with explicit acknowledgement; preserve other members’ content and only retain

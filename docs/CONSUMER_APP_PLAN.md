@@ -56,18 +56,23 @@ The Mac Mini deployment should remain the functioning family dashboard and a dev
 
 ## Current consumer-app progress (November 4, 2026)
 
-Next planned v1 slice: account deletion before release-candidate packaging.
-Felipe requests planning only; `docs/plans/account-deletion.md` is proposed for
-review. Confirmed choices: a sole owner chooses the next owner while deleting
-when other members remain, and deletion is also available through the existing
-website. Felipe also chooses optional explicit content handoff; contributions
-are removed by default. Proposed scope covers personal/Clerk deletion, dependency
-repair, safe retries, device authority cleanup and retention/restore. Apple’s
-shared-content deletion guidance requires field-level inventory and review of the
-handoff semantics before implementation/public-readiness claims.
-No code, schema, provider settings, website publication or family data changes.
-The existing static website remains untracked in the separate showcase worktree;
-its source must be preserved and integrated deliberately before implementation.
+Account deletion is implemented locally on `codex/account-deletion`, after
+Felipe approved the plan and directly assigned implementation. The mobile
+Profile and onboarding paths and separate website flow use one self-only API.
+A sole owner explicitly chooses a successor; contributed content is removed by
+default, with independent opt-in household handoff. Acceptance erases app data,
+revokes membership/device authority and durably retries Clerk deletion. Affected
+surviving recipes need review. Signed recovery ledgers replay deletion before a
+backup is exposed. The existing website was hash-preserved in baseline commit
+`75fe3cf`; its fictional demo remains separate. See `docs/plans/account-deletion.md`
+and `docs/qa/account-deletion.md` for exact validation and unverified boundaries.
+
+This is not a public-release completion claim. Native disposable-account checks,
+real Clerk web authentication/reverification, target deployment and retry
+scheduling, backup-retention enforcement, store review of handoff disclosures,
+and public website/API origins remain release gates. No live family database,
+phone build or provider account has been deleted for this feature. Next: complete
+those acceptance/operational gates, then package the release candidate.
 
 
 November 4 recipe/Catalog review follow-up: Felipe directly authorizes local
