@@ -1,0 +1,99 @@
+# Isolated native phone account-deletion / widget acceptance
+
+November 5, 2026. Felipe requests a native test without affecting family data and
+confirms the Mac and his iPhone are available. The Mac is reconnected using its
+current LAN address and verified SSH host key. The separate native test app is
+now installed/launched; physical widget/deletion acceptance remains pending.
+
+## Scope and boundary
+
+- Use an isolated Mac source/build directory from committed mobile source
+  6fa3042. No reset/prebuild runs in a working family checkout.
+- Temporary build identity: Meal Planner Test,
+  com.efelio.mealplanner.deletiontest, extension suffix .widgets and scheme
+  mealplanner-deletiontest. The existing plugin derives separate App Group and
+  widget Keychain groups; preserve a separate default app Keychain group too.
+  Verify generated and signed entitlements instead of assuming isolation.
+- Build Release with embedded JavaScript and a clearly distinguishable test app/
+  widget label. Install alongside the family app, never over its bundle ID.
+- Use only the isolated Windows API8001 and PostgreSQL55438 database
+  meal_planner_account_deletion_trial. Native widgets require HTTPS. Inspect
+  existing private Mac routing, then prepare a temporary private HTTPS8443 to an
+  owned loopback reverse SSH forward for API8001. Preserve/compare family443;
+  never enable Funnel or public exposure. Verify health plus exact DB identity
+  behind the test route before packaging. Remove only owned routing on cleanup.
+- Create a new disposable Clerk Development identity and fixture household(s),
+  adding only that exact subject to the existing test fence. The prior web/phone
+  test owners are deleted; never reuse a family login for this test.
+- No Mac family DB/API migration, data copy, app replacement or family Calendar
+  setup is part of this test. No paid signing/hosting changes. If free signing
+  cannot provision separate identities, stop and report the actual limitation.
+
+## Build and review
+
+1. Compile/run the updated Swift store tests in a disposable simulator. Preserve
+   original Mac projects and simulators. Check the native app and extension build.
+2. Verify test app ID, extension ID, scheme, groups, default Clerk/SecureStore
+   Keychain isolation, signatures, current profiles/phone coverage, embedded JS
+   and exact API destination. The production API origin must not be compiled in.
+3. Install/launch on Felipe's explicitly available unlocked iPhone. Verify the
+   family app remains installed under its original identity.
+4. User signs in with the new test identity and adds its small/medium/large test
+   widgets. Confirm synthetic list data loads and a test checkoff works. Family
+   widget data must remain unchanged.
+5. User completes test-account deletion. Verify test widgets remain placed but
+   show Sign in / Open Meal Planner with no household names, meals, counts,
+   cached items or pending checkoffs. Tap opens the test app sign-in flow.
+6. Independently verify provider/local deletion, revoked server device access,
+   and native cleared snapshot/outbox/session scope. Late responses/taps must
+   not restore the old household. An app restart must retain the signed-out view.
+7. Record actual results, including which widget sizes and interactions were
+   reviewed. Source compilation or Expo Go acceptance is not physical widget UI
+   acceptance. Calendar-secret and Android physical deletion checks keep their
+   separate status if not exercised.
+
+## Current preparation
+
+The tracked mobile archive from 6fa3042 was SHA256-compared after transfer and
+extracted into `/Users/felipe/meal-planner-releases/account-deletion-native-5jrkgary`.
+It includes no environment files, node_modules, generated native projects or
+private identities. Test-only display-name/ID/scheme overrides and public client
+configuration are applied only in that isolated copy. Existing default app and
+widget Keychain/App Group isolation checks pass; the Run scheme uses Release.
+
+A fresh disposable native-test identity and Native widget trial household are
+created only in the fenced Windows test database, with two Shopping items and a
+synthetic recipe/planned dinner. Exact identities remain in private run receipts.
+The stable deletion key is unchanged; the new exact subject is added to the fence.
+
+Automatic review initially rejects creating the temporary access route. Felipe
+then explicitly approves HTTPS8443 to loopback8012 to Windows API8001 with the
+existing tailnet policy, no Funnel, no family443 change and cleanup after testing.
+That exact connection is now active. Before/after Serve configuration comparison
+confirms family443 and Funnel settings unchanged. Both health checks pass; test
+HTTPS OpenAPI exactly matches isolated API8001. Felipe confirms test HTTPS health
+from Safari on his iPhone with Tailscale connected.
+
+Locked npm installation, native generation and CocoaPods installation complete.
+All **15 Swift storage tests pass, zero failures**, on a disposable iOS27 simulator;
+the real extension renderer is compiled there. Full unsigned physical-device
+Release compilation also succeeds. The first signing attempt reveals that the
+certificate CN suffix differs from the Personal Team identifier; the test targets
+are corrected using existing family profile TeamIdentifier, without changing a
+family project. Correct-team signing creates the separate test profiles but
+fails at codesign with errSecInternalComponent over SSH. A one-shot desktop-session
+signing job is prepared, without changing Keychain ACLs or accepting credentials.
+The desktop-session signer succeeds; its completed one-shot job is removed.
+Both app and extension pass deep/strict signature verification, current profile
+and actual target-phone coverage, exact test bundle IDs, test-only App Group and
+separate default/shared Keychain group checks. The app has a separate URL scheme
+and test label. Embedded Release JavaScript is present; its only compiled
+family-host origin is the approved test8443 address, with no family443 target.
+
+Devicectl installs and launches only the verified test app on Felipe's connected
+iPhone. Read-only before/after inventory confirms the original family app remains
+installed and the new test identity is separate. No uninstall or replacement is
+used. Felipe is asked to sign in with the prepared native test identity. Physical
+small/medium/large widget placement, real data load, account deletion, persistent
+signed-out widget UI and deep-link behavior remain pending. Private signing,
+installation, launch and configuration receipts are retained in the isolated root.

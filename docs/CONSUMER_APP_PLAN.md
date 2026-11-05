@@ -98,9 +98,13 @@ an Open Meal Planner to sign in state. Server widget-device removal revokes
 access rather than removing the OS widget; native review must verify this. Felipe approves the
 signed-out presentation follow-up, implemented in both native stores/renderers.
 Android core/renderer compile and 10 real native tests pass, plus 16 focused JS
-cleanup/controller tests. Swift source/tests are updated; iOS compile/XCTest is
-unrun while the Mac is unreachable. No installed phone update or widget visual
-acceptance is claimed; a native rebuild remains necessary. Clerk test-mode codes do not prove real email
+cleanup/controller tests. After Mac reconnection, all 15 updated Swift tests
+pass and an isolated signed native Release compiles. Meal Planner Test is
+installed/launched alongside Felipe's preserved family app with separately
+verified identities/groups and the specifically approved temporary private route
+to the disposable Windows database. No family DB/API update occurs. Physical
+widget/deletion acceptance remains pending; see
+`docs/qa/account-deletion-native-phone.md`. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 

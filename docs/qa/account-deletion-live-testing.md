@@ -249,3 +249,25 @@ no binding from a signed-out session.
 - Widget placement, all-size physical geometry and opening sign-in on installed
   iPhone/Android builds remain unrun. Expo Go cannot show these native changes;
   native rebuilds are required before accepting this UI on phones.
+
+
+## Separate native iPhone test build installed - November 5
+
+Felipe requests native widget acceptance without affecting the family database.
+The Mac becomes reachable at its current address. The isolated source from
+6fa3042 is verified and built with separate test app/extension identities,
+scheme, App Group and default/shared Keychain groups. A fresh disposable native
+identity and synthetic household are added only to the fenced Windows test DB.
+The specifically approved temporary private HTTPS8443/loopback8012/API8001 route
+is verified; family443/Funnel settings are compared unchanged, and Felipe
+confirms test HTTPS health on the phone.
+
+All **15 updated Swift tests pass with zero failures** in a disposable simulator.
+Full unsigned and signed native Release builds succeed after correcting a
+certificate-CN/team-ID mismatch and using the one-shot desktop signing context;
+no Keychain ACL changes. Final signatures, profile expiry/phone coverage,
+embedded JS, API origin and storage-group isolation are verified. Only Meal
+Planner Test is installed/launched alongside the preserved family app. Physical
+widget/deletion review remains pending; this supersedes the earlier unreachable-
+Mac/unrun-iOS-build status, not the remaining physical acceptance gates.
+See `account-deletion-native-phone.md` for the exact boundary and steps.
