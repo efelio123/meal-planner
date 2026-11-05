@@ -24,6 +24,8 @@ class ClerkSettings:
 class CurrentIdentity:
     provider: str
     subject: str
+    session_id: str | None = None
+    factor_verification_age: tuple[int, int] | None = None
 
 
 def _required(name: str) -> str:
@@ -88,7 +90,11 @@ def require_identity(request: Request) -> CurrentIdentity:
     subject = state.payload.get("sub") if state.is_signed_in and state.payload else None
     if not isinstance(subject, str) or not subject:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
-    return CurrentIdentity(provider="clerk", subject=subject)
+    fva = state.payload.get("fva")
+    verified_ages = tuple(fva) if isinstance(fva, list) and len(fva) == 2 and all(type(age) is int for age in fva) else None
+    sid = state.payload.get("sid")
+    return CurrentIdentity(provider="clerk", subject=subject, session_id=sid if isinstance(sid, str) else None,
+        factor_verification_age=verified_ages)
 
 
 IdentityDependency = Depends(require_identity)

@@ -1,6 +1,7 @@
 """Transactional onboarding and household authorization services."""
 
 import hashlib
+import os
 import secrets
 import unicodedata
 from time import perf_counter
@@ -57,6 +58,8 @@ def _profile_for(identity: CurrentIdentity, request_id: str | None = None) -> tu
         profile = get_clerk_client().users.get(user_id=identity.subject)
     finally:
         log_timing(request_id, "clerk_user_profile_fetch", elapsed_ms(profile_started_at))
+    if len(os.environ.get("ACCOUNT_DELETION_SECRET", "")) >= 32 and getattr(profile, "delete_self_enabled", False) is True:
+        get_clerk_client().users.update(user_id=identity.subject, delete_self_enabled=False, timeout_ms=10000, retries=None)
     primary_id = getattr(profile, "primary_email_address_id", None)
     primary = next(
         (address for address in profile.email_addresses if getattr(address, "id", None) == primary_id),
@@ -80,14 +83,22 @@ def resolve_current_user(
     identity: CurrentIdentity,
     engine: Engine | None = None,
     request_id: str | None = None,
+    *,
+    allow_incomplete: bool = False,
 ) -> CurrentUser:
     """Idempotently resolve/provision a local user for every protected route."""
+    # Check before contacting a deleted identity; recheck inside provisioning.
+    from meal_planner_api.account_deletion import assert_not_deleted
+    with (engine or get_engine()).connect() as connection:
+        assert_not_deleted(connection, identity)
     profile = _profile_for(identity, request_id) if request_id is not None else _profile_for(identity)
     normalized_email, display_name, avatar_url = profile
     stored_display_name = display_name or DISPLAY_NAME_PLACEHOLDER
     database_started_at = perf_counter()
     try:
         with (engine or get_engine()).begin() as connection:
+            from meal_planner_api.account_deletion import assert_not_deleted
+            assert_not_deleted(connection, identity)
             connection.execute(
                 text(
                     """INSERT INTO users (identity_provider, identity_subject, normalized_email, display_name, avatar_url)
@@ -136,7 +147,7 @@ def resolve_current_user(
         log_timing(request_id, "database_user_provision", elapsed_ms(database_started_at))
     # Commit the local identity before returning this gate: the signed-in client
     # completes the profile directly with Clerk, then retries its normal API load.
-    if display_name is None:
+    if display_name is None and not allow_incomplete:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "DISPLAY_NAME_REQUIRED", "message": "Add a display name to continue."},
@@ -223,6 +234,8 @@ def create_household(user: CurrentUser, name: str, time_zone: str, engine: Engin
     except (ZoneInfoNotFoundError, ValueError) as error:
         raise _bad_request("Household time zone must be a valid IANA time-zone name.") from error
     with (engine or get_engine()).begin() as connection:
+        from meal_planner_api.account_deletion import assert_actor
+        assert_actor(connection, user.id)
         household = connection.execute(text("""INSERT INTO households (name, time_zone, created_by_user_id)
             VALUES (:name, :time_zone, :user_id) RETURNING id::text, name, time_zone"""),
             {"name": name.strip(), "time_zone": time_zone.strip(), "user_id": user.id}).mappings().one()
@@ -264,12 +277,14 @@ def accept_invitation(user: CurrentUser, code: str, engine: Engine | None = None
     expired = False
     already_member = False
     with (engine or get_engine()).begin() as connection:
+        from meal_planner_api.account_deletion import assert_actor
         candidate = connection.execute(text("SELECT household_id::text FROM household_invitations WHERE token_digest = :digest"), {"digest": digest}).scalar_one_or_none()
         if candidate is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
         household_is_live = connection.execute(text("SELECT id FROM households WHERE id = :household_id AND deleted_at IS NULL FOR UPDATE"), {"household_id": candidate}).scalar_one_or_none()
         if household_is_live is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
+        assert_actor(connection, user.id)
         invitation = connection.execute(text("""SELECT id::text, household_id::text, normalized_email, status, expires_at
             FROM household_invitations WHERE token_digest = :digest FOR UPDATE"""), {"digest": digest}).mappings().one_or_none()
         if invitation is None or invitation["status"] != "pending":

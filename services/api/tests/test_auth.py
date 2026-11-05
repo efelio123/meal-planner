@@ -144,3 +144,15 @@ async def test_shopping_list_uses_catalog_identity_and_validates_amount_requests
     assert missing_catalog_identity.status_code == 422
     assert too_long_amount.status_code == 422
     assert non_boolean_checked.status_code == 422
+
+def test_verified_factor_claims_are_retained_and_wrong_types_fail_closed(monkeypatch):
+    settings = auth.ClerkSettings('secret', None, None, None)
+    state = FakeState('user_123'); state.payload.update({'sid':'session_123','fva':[0,3]})
+    clerk = FakeClerk(state)
+    monkeypatch.setattr(auth,'get_clerk_settings',lambda:settings)
+    monkeypatch.setattr(auth,'get_clerk_client',lambda:clerk)
+    request = request_with_headers([(b'authorization',b'Bearer session-token')])
+    identity = auth.require_identity(request)
+    assert identity.session_id=='session_123' and identity.factor_verification_age==(0,3)
+    state.payload['fva']=[True,'0']
+    assert auth.require_identity(request).factor_verification_age is None
