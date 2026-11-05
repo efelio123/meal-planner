@@ -128,6 +128,16 @@ There is no grace-period reactivation that restores deleted access.
   they next run/connect; remote deletion of a powered-off phone is not promised.
   Reuse sign-out cleanup, but do not let a failed Clerk sign-out resurrect a
   locally deleted account or fall back to the existing household error screen.
+- Widget presence clarification (Felipe, November5): account deletion/sign-out
+  must preserve the placed Home Screen widget. Delete only its account data,
+  cached snapshots, pending checkoffs and credentials; server-side widget-device
+  deletion means revoking a binding, not removing the OS widget instance. Show
+  a data-free signed-out state such as "Open Meal Planner to sign in" that opens
+  authentication. The user can remove a widget manually; app uninstall is
+  separate from account deletion. Do not programmatically remove placed widgets
+  during account cleanup. Devices that are offline update when they next run/
+  connect. Native review must confirm placement survives, no old household data
+  remains, and tapping opens the app's sign-in flow.
 
 ## Backend safety and interrupted operations
 

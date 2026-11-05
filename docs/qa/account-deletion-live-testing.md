@@ -205,3 +205,17 @@ Expo Go cannot establish installed-widget cache or native Calendar-secret
 cleanup; Android deletion acceptance, accessibility, public auth/origin policy,
 release-candidate checks and public deployment remain separate gates. No family
 account/database or installed app was changed by this acceptance run.
+
+
+## Widget-presence acceptance clarification - November 5
+
+Felipe clarifies that account deletion clears/revokes widget data/access while
+preserving the OS Home Screen widget, with an "Open Meal Planner to sign in"
+empty state. Inspection confirms the native cleanup calls session reset and
+widget refresh, not OS widget-instance removal; current empty UI uses generic
+"Set up your widgets" / "Reconnect widgets" with an Open Meal Planner action.
+A sign-in-specific message is the intended acceptance wording. This note does
+not claim that wording was implemented or physically reviewed. The next native
+pass must verify placement retention, no prior snapshot/pending data and the
+correct sign-in action on both platforms. Deleted server widget-device rows in
+the acceptance results refer to credentials/bindings, not Home Screen objects.

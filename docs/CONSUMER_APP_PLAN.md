@@ -92,7 +92,10 @@ Back/reopen, Cancel and final deletion. Independent checks confirm the phone
 provider/local account removal, both successor/content outcomes, personal-home
 purge and all three revoked widget credentials. Both deletion jobs are completed.
 Installed-native widget/cache and Calendar-secret cleanup, Android acceptance
-and public release/deployment gates remain pending. Clerk test-mode codes do not prove real email
+and public release/deployment gates remain pending. Account cleanup preserves placed
+Home Screen widgets: clear household data/pending actions/credentials and show
+an Open Meal Planner to sign in state. Server widget-device removal revokes
+access rather than removing the OS widget; native review must verify this. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 
