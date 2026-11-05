@@ -270,3 +270,24 @@ Required validation:
 - Clerk Python deletion/delete_self_enabled: https://github.com/clerk/clerk-sdk-python/blob/main/docs/sdks/users/README.md
 - Installed @clerk/expo exports useReverification; Python 7.0.0 supports users.delete,
   delete_self_enabled and verified fva/sid claims. No SDK upgrade was performed.
+
+
+## Approved isolated acceptance setup — November 5
+
+Felipe approved configuring the test server/retry worker and proceeding with
+real sign-in/disposable-account checks. Use a separate PostgreSQL container and
+`meal_planner_account_deletion_trial` database on loopback port55438, API8001,
+website4181 and a separate Expo run8082. Existing development/family services stay
+running. Private configuration and logs live outside the repository; no keys or
+test identities are committed. Prepare Clerk Development test identities only.
+
+A small defensive test-only subject allowlist also protects the shared Clerk
+Development instance: once configured, both verified API identities and provider
+cleanup jobs must match the explicitly prepared test subjects. It fails closed
+for an empty list, a live Clerk key or an unexpected database target. No normal
+API behavior changes when this optional test setting is absent. Validate the
+guard, worker exclusion and actual origin/auth behavior before phone deletion.
+The user performs or specifically approves any final real account deletion.
+Retry scheduling is restricted to this local test environment. This is not
+permission to migrate/deploy family services, publish the website or change
+family provider identities.

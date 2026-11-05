@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 4, 2026
+Last updated: November 5, 2026
 
 ## Purpose of this document
 
@@ -54,7 +54,7 @@ Current limitations that make the private system unsuitable for public consumers
 
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
 
-## Current consumer-app progress (November 4, 2026)
+## Current consumer-app progress (November 5, 2026)
 
 Account deletion is implemented locally on `codex/account-deletion`, after
 Felipe approved the plan and directly assigned implementation. The mobile
@@ -73,6 +73,20 @@ scheduling, backup-retention enforcement, store review of handoff disclosures,
 and public website/API origins remain release gates. No live family database,
 phone build or provider account has been deleted for this feature. Next: complete
 those acceptance/operational gates, then package the release candidate.
+
+
+November 5 isolated account-deletion acceptance: a separate PostgreSQL database,
+API8001, website4181 and Expo8082 run are prepared with three disposable Clerk
+Development identities and synthetic removal/handoff/ownership fixtures. A
+fail-closed subject restriction protects the shared Development provider; no
+family account/data or installed app is a test target. Real website email-code
+sign-in and authenticated review passed. The test-only retry task runs every
+five minutes and at logon, with successful status and no overdue work. Full API
+validation passes 300 tests with zero skips; the website passes 35. Final real
+account deletion is awaiting action-time approval, and phone/native cleanup
+acceptance is still pending. Clerk test-mode codes do not prove real email
+transport. Public/family rollout gates above still apply. See
+`docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 
 
 November 4 recipe/Catalog review follow-up: Felipe directly authorizes local

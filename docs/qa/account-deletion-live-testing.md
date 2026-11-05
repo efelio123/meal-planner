@@ -1,0 +1,104 @@
+# Isolated live account deletion acceptance — November 5, 2026
+
+Felipe approved the test-server/retry setup and disposable-account acceptance.
+This is a separate test environment, not a family/public rollout.
+
+## Prepared environment
+
+- Branch `codex/account-deletion`; approved implementation and accepted app fixes
+  are preserved. Existing development API8000 and Expo8081 remain running.
+- PostgreSQL17 container `meal-planner-account-deletion-trial`, loopback55438,
+  database `meal_planner_account_deletion_trial`, current `account_deletion` head.
+  No family/development database data was copied into it.
+- Isolated API8001, website `http://127.0.0.1:4181/delete-account/`, separate Expo
+  LAN run8082. The iOS manifest reports SDK58; a compiled configuration bundle
+  was checked to point at API8001 rather than the ordinary API8000.
+- Three purpose-created Clerk Development test identities: web owner, phone
+  owner and successor. Six synthetic households cover removal, handoff and
+  sole-member purge for each owner. Each shared household requires explicit
+  promotion of Test Successor; ingredient dependency repair is represented.
+- Six disposable server-side widget credentials were registered and their
+  initial snapshots verified. This tests API authority, not native widget UI.
+- Private configuration, exact test identities, widget secrets, fixture IDs,
+  process IDs and logs live under the current user's LocalAppData
+  `MealPlanner/account-deletion-trial`, protected for that user and SYSTEM.
+  Nothing from those files belongs in Git or public assets. `session.json`
+  records the exact local run; `.env` files contain private credentials.
+- `MealPlanner-AccountDeletionTrial-Retry` runs every five minutes and on user
+  logon, under the current limited user, with a windowless Python process.
+  Overlapping runs are ignored and execution is bounded. Initial direct and
+  Task Scheduler executions passed (result0, no overdue work). `retry-status.json`
+  and rotated `retry.log` contain only times/counts/safe failure types. Database
+  Docker restart policy is unless-stopped; Docker Desktop must be running.
+  API/web/Expo processes are separate, hidden test processes and may need manual
+  restart after a PC reboot; the Mac family services were not changed.
+
+## Safety boundary
+
+`ACCOUNT_DELETION_TEST_SUBJECTS` restricts verified API identities and provider
+cleanup to the exact prepared subjects. `ACCOUNT_DELETION_TEST_MODE=1` with a
+missing/empty list denies everyone. Test configuration refuses a live Clerk key,
+wrong database, host or port. Normal services have neither setting and retain
+normal behavior. Direct provisioning, fresh verification, operator remediation
+and retries use this guard; a rejected worker subject remains pending with a
+safe error and never reaches the provider delete call. This protects the shared
+Clerk Development instance as well as isolating PostgreSQL.
+
+Clerk test identifiers use the official `+clerk_test` pattern. In Development
+Test mode, code424242 verifies these addresses without sending real emails.
+This is real Clerk sign-in/token/API behavior, but not proof of mailbox delivery
+or production auth configuration. References:
+https://clerk.com/docs/guides/development/testing/test-emails-and-phones
+https://clerk.com/docs/reference/backend/user/create-user
+
+## Validation completed
+
+- Full API suite **300 passed, zero skipped**, on the separately named
+  `meal_planner_disposable_test` database in the isolated container. The seeded
+  acceptance database is never the automated-test target. Ruff passed.
+- Website tests **35 passed, zero skipped** after the existing-account sign-in
+  follow-up; the configured live-test build was restored afterward.
+- New guard coverage includes permitted/rejected subjects, empty/missing lists,
+  wrong database/live-key rejection, and a worker refusing an unapproved subject.
+- Read-only reconciliation checked exactly three trial users: no missing
+  provider identities, no enabled raw self-delete bypass and no unavailable calls.
+- API health and website returned200. Existing ordinary services stayed running.
+- Real pinned Clerk browser/UI bundles loaded under the account-only CSP. Web
+  owner email-code sign-in succeeded and the authenticated API returned only its
+  three synthetic households. Browser console showed no errors at that point.
+- The actual review has removal for the removal household, opt-in handoff for the
+  handoff household, Test Successor selected for both, and acknowledged personal
+  household purge. No final provider deletion has been performed yet: the browser
+  confirmation rule requires action-time approval, which is pending.
+- Live review exposed a redundant sign-up link despite `withSignUp:false`; the
+  account-only component now hides that footer action and disables transferable
+  sign-in attempts. The vendor's required branding is preserved. Fresh signed-out
+  rendering of this small follow-up remains to be reviewed after the current
+  signed-in test; do not disturb its pending deletion confirmation.
+
+## Pending acceptance
+
+1. Get final approval/user click for the prepared web-owner deletion. Verify the
+   account actually disappears from Clerk and the trial database, original widget
+   credentials return reconnect/denied, sole household disappears, successor
+   ownership/handoff persists, and the removal recipe needs review. Confirm the
+   phone owner and all its trial data remain intact. Check job state/pending retry.
+2. Sign in to the separate Expo run using the prepared phone account. Test Back/
+   Cancel, long review, owner choices and final deletion UI on the phone. Actual
+   deletion still requires an explicit user action/approval.
+3. For native widget/cache and Calendar-secret cleanup, use an installed native
+   test build; Expo Go does not prove these native surfaces. No installed family
+   app has been redirected or replaced. Device availability is pending.
+4. Fresh email/MFA challenge, status reload/sign-out failure, larger text and
+   accessibility, dedicated light/dark review, hosted CI and exact release-candidate
+   checks remain before merge/deployment. A prior full test result does not imply
+   these manual checks passed.
+
+## Stop / resume
+
+Use the private `session.json` process IDs and verify command lines before stopping
+only owned test processes. The retry task can be stopped/unregistered by its
+explicit trial name when testing ends. Do not stop the ordinary8000/8081 or Mac
+family services. Keep the trial database/subject restriction and stable private
+key together while accepted deletions may still be pending; reconcile/retry before
+cleanup. Never remove a family account or switch a trial launcher to family data.

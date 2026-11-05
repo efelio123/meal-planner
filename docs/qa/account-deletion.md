@@ -137,3 +137,13 @@ this implementation has not changed provider settings by itself.
 
 Detailed operational commands and the required offline restore procedure are in
 `docs/qa/account-deletion-operations.md`.
+
+
+## November 5 acceptance setup follow-up
+
+The approved isolated server, private configuration, disposable provider users
+and five-minute retry scheduling are now prepared. Real website sign-in/review
+has passed; final deletion and phone/native acceptance remain pending. These
+results supersede only the unconfigured-test-environment status above, not the
+remaining rollout gates. See `account-deletion-live-testing.md` for the current
+300-test API / 35-test website results and exact verification limits.
