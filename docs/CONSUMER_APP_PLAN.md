@@ -82,9 +82,12 @@ fail-closed subject restriction protects the shared Development provider; no
 family account/data or installed app is a test target. Real website email-code
 sign-in and authenticated review passed. The test-only retry task runs every
 five minutes and at logon, with successful status and no overdue work. Full API
-validation passes 300 tests with zero skips; the website passes 35. Final real
-account deletion is awaiting action-time approval, and phone/native cleanup
-acceptance is still pending. Clerk test-mode codes do not prove real email
+validation passes 300 tests with zero skips; the website passes 35. Felipe then completed real web deletion after a focused seed-ledger purge fix.
+Independent checks confirm provider/local account removal, owner transfers,
+removal versus opt-in handoff, dependency review flags, personal-household purge
+and revoked widget credentials. The separate phone fixture remains intact.
+The targeted deletion suite passes 29 tests after that fix; the full 300-test
+result predates it. Phone/native cleanup acceptance is still pending. Clerk test-mode codes do not prove real email
 transport. Public/family rollout gates above still apply. See
 `docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
 

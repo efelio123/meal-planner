@@ -78,11 +78,11 @@ https://clerk.com/docs/reference/backend/user/create-user
 
 ## Pending acceptance
 
-1. Get final approval/user click for the prepared web-owner deletion. Verify the
-   account actually disappears from Clerk and the trial database, original widget
-   credentials return reconnect/denied, sole household disappears, successor
-   ownership/handoff persists, and the removal recipe needs review. Confirm the
-   phone owner and all its trial data remain intact. Check job state/pending retry.
+1. Web-owner deletion is now independently verified after Felipe's final click:
+   completed in one provider attempt; provider404; local actor/membership/device
+   removal; personal-household purge; successor ownership; correct removal and
+   handoff; dependency review flag. All three revoked widget credentials reject
+   access; the three phone credentials still authorize. Native cleanup is unrun.
 2. Sign in to the separate Expo run using the prepared phone account. Test Back/
    Cancel, long review, owner choices and final deletion UI on the phone. Actual
    deletion still requires an explicit user action/approval.
@@ -104,7 +104,7 @@ key together while accepted deletions may still be pending; reconcile/retry befo
 cleanup. Never remove a family account or switch a trial launcher to family data.
 
 
-## Live confirmation follow-up — November 5
+## Live confirmation follow-up â€” November 5
 
 Felipe submitted the test email code. The first review had expired and was
 reloaded with the same explicit decisions. The next real confirmation exposed
@@ -124,3 +124,29 @@ full suite predates this focused fix. Only the isolated API was restarted;
 family/ordinary services remain unchanged. Real final confirmation/provider
 absence and native acceptance still need to be completed after this repair.
 PostgreSQL17 reference: https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK
+
+
+## Web deletion accepted and independently verified - November 5
+
+After the seed-ledger repair, Felipe submitted the confirmation and reported a
+redirect to the website home page. Read-only verification confirms one completed
+job, one provider attempt, no last error and cleared raw provider identifier.
+Clerk returns structured resource-not-found for the web test identity; the phone
+and successor identities remain present. The deleted local actor, memberships
+and device rows are absent.
+
+- Removal household remains with Test Successor as Owner; owner Catalog/recipe/
+  Shopping contributions are gone. The surviving dependent recipe needs review.
+- Handoff household remains with Test Successor as Owner; retained owner recipe
+  and Shopping records have cleared creator attribution and no review flag.
+- The successor's checked Shopping row stays checked with cleared checker in
+  both households. Calendar integrations are disabled, have no writer credential
+  and are assigned to the successor.
+- Personal household is absent. All three old web-owner widget credentials
+  return reconnect-required. The phone test actor and all three homes/content
+  remain present, successor stays Member there, and their three widget
+  credentials still authorize.
+
+The completion screen itself was not observed before the reported redirect;
+that UX, fresh signed-out rendering and the separate phone/native checks retain
+their own acceptance status. No family database/account/app was touched.
