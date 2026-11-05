@@ -102,3 +102,25 @@ explicit trial name when testing ends. Do not stop the ordinary8000/8081 or Mac
 family services. Keep the trial database/subject restriction and stable private
 key together while accepted deletions may still be pending; reconcile/retry before
 cleanup. Never remove a family account or switch a trial launcher to family data.
+
+
+## Live confirmation follow-up — November 5
+
+Felipe submitted the test email code. The first review had expired and was
+reloaded with the same explicit decisions. The next real confirmation exposed
+an omission in `_purge_home`: normally-created households have a restrictive
+`catalog_household_seed_sets` record, which the raw SQL fixtures had not seeded.
+PostgreSQL rejected household deletion and the entire acceptance transaction
+rolled back. Read-only checks found zero accepted deletion jobs, the web actor
+still present and all six acceptance households intact; no provider delete was
+reached.
+
+The purge now includes that internal seed ledger. All deletion-test households
+use the normal starter-category seeding routine, sole-household coverage checks
+ledger removal, and a schema check flags any unhandled restrictive household
+foreign key. All **29 targeted deletion tests pass with zero skips** on the
+separate disposable database, plus Ruff and diff checks. The earlier 300-test
+full suite predates this focused fix. Only the isolated API was restarted;
+family/ordinary services remain unchanged. Real final confirmation/provider
+absence and native acceptance still need to be completed after this repair.
+PostgreSQL17 reference: https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK

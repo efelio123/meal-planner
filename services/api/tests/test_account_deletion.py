@@ -100,6 +100,8 @@ def world(monkeypatch):
                 text("INSERT INTO shopping_lists(household_id) VALUES(:home)"),
                 {"home": home},
             )
+            # Mirror normal household creation, including the restrictive seed ledger.
+            onboarding._seed_household_catalog_categories(c, home)
         homes.append(home)
         return home, owner, member
 
@@ -352,6 +354,11 @@ def test_sole_member_purges_archived_content_and_same_email_new_subject_has_no_a
             ),
             {"id": rid},
         )
+    with world.engine.connect() as c:
+        assert c.execute(
+            text("SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"),
+            {"id": home},
+        ).scalar_one() == 1
     preview, choices = review(world, identity)
     assert preview["households"][0]["delete_household"]
     assert confirm(world, identity, preview, choices)["state"] == "completed"
@@ -362,6 +369,10 @@ def test_sole_member_purges_archived_content_and_same_email_new_subject_has_no_a
             ).scalar_one()
             == 0
         )
+        assert c.execute(
+            text("SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"),
+            {"id": home},
+        ).scalar_one() == 0
     monkeypatch.setattr(
         onboarding, "_profile_for", lambda _: (email, "New Person", None)
     )
@@ -973,3 +984,13 @@ def test_retry_worker_never_calls_provider_for_a_subject_outside_the_test_allowl
     with world.engine.connect() as c:
         row=c.execute(text('SELECT state,last_error FROM account_deletions WHERE id=:id'),{'id':preview['request_id']}).mappings().one()
         assert row['state']=='pending' and row['last_error']=='provider_rejected'
+
+
+def test_household_purge_covers_all_restrictive_household_foreign_keys(world):
+    with world.engine.connect() as c:
+        references = set(c.execute(text("""
+            SELECT conrelid::regclass::text FROM pg_constraint
+            WHERE contype='f' AND confrelid='households'::regclass
+                AND confdeltype IN ('a','r')
+        """)).scalars())
+    assert references <= set(deletion.HOME_TABLES), references - set(deletion.HOME_TABLES)

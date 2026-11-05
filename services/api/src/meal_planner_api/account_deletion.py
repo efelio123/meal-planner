@@ -55,6 +55,7 @@ HOME_TABLES = (
     "catalog_categories",
     "catalog_stores",
     "household_shopping_units",
+    "catalog_household_seed_sets",
     "household_invitations",
     "household_members",
 )
