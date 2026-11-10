@@ -110,6 +110,13 @@ a material product or technical decision changes.
   plan, add a payment method for a service, or accept any charge without
   Felipe's explicit approval. If a free quota is exhausted, let the service or
   workflow pause until reset rather than incur a charge.
+- For routine iPhone family-app signing renewals, follow
+  `docs/qa/ios-signing-renewal.md`. When Felipe requests renewal, use the existing
+  remote Mac connection and check cached valid app/widget profiles and the
+  desktop signing session before asking him to access the Mac. An automatic
+  Xcode No Accounts error alone does not establish that reauthentication is
+  needed. Preserve the accepted app version, data and widget identity; request
+  local authentication or unlocking only when the verified blocker requires it.
 - Never commit secrets, tokens, `.env` files, or personal data.
 
 ## Mobile source organization
