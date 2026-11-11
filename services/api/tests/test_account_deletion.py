@@ -994,3 +994,36 @@ def test_household_purge_covers_all_restrictive_household_foreign_keys(world):
                 AND confdeltype IN ('a','r')
         """)).scalars())
     assert references <= set(deletion.HOME_TABLES), references - set(deletion.HOME_TABLES)
+
+
+def test_restore_completed_receipt_advances_pending_and_does_not_regress(world):
+    _, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    world.provider.users.delete.side_effect = TimeoutError()
+    assert confirm(world, identity, preview, choices)["state"] == "pending"
+    old = ops.export_ledger(world.engine)
+    world.provider.users.delete.side_effect = None
+    deletion.process_job(preview["request_id"], engine=world.engine)
+    latest = ops.export_ledger(world.engine)
+    with world.engine.begin() as c:
+        c.execute(text("UPDATE account_deletions SET state='pending',provider_subject=:subject,completed_at=NULL WHERE id=:id"),
+                  {"id": preview["request_id"], "subject": identity.subject})
+    assert ops.replay_ledger(world.engine, latest)["reapplied"] == 0
+    assert ops.replay_ledger(world.engine, old)["reapplied"] == 0
+    with world.engine.connect() as c:
+        row = c.execute(text("SELECT state,provider_subject,completed_at FROM account_deletions WHERE id=:id"), {"id": preview["request_id"]}).one()
+        assert row.state == "completed" and row.provider_subject is None and row.completed_at is not None
+    world.provider.users.delete.reset_mock()
+    assert ops.replay_ledger(world.engine, latest)["reapplied"] == 0
+    world.provider.users.delete.assert_not_called()
+
+
+def test_restore_refuses_conflicting_receipt_decisions(world):
+    _, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    confirm(world, identity, preview, choices)
+    ledger = ops.export_ledger(world.engine)
+    with world.engine.begin() as c:
+        c.execute(text("UPDATE account_deletions SET status_digest=:digest WHERE id=:id"), {"id": preview["request_id"], "digest": str(uuid4())})
+    with pytest.raises(ValueError, match="conflicts"):
+        ops.replay_ledger(world.engine, ledger)

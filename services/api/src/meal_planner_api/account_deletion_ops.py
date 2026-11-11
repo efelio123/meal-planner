@@ -42,6 +42,24 @@ def replay_ledger(engine, ledger):
         c.execute(text("SET LOCAL lock_timeout='10s'"))
         for row in rows:
             manifest = row["replay_manifest"]
+            existing = (
+                c.execute(
+                    text(
+                        "SELECT subject_digest,status_digest,replay_manifest FROM account_deletions WHERE id=:id FOR UPDATE"
+                    ),
+                    {"id": row["id"]},
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if existing and (
+                existing["subject_digest"] != row["subject_digest"]
+                or existing["status_digest"] != row["status_digest"]
+                or existing["replay_manifest"] != manifest
+            ):
+                raise ValueError(
+                    "Restored deletion receipt conflicts with the authoritative journal."
+                )
             actor = (
                 c.execute(
                     text(
@@ -99,7 +117,10 @@ def replay_ledger(engine, ledger):
                 text("""INSERT INTO account_deletions(id,subject_digest,status_digest,provider_subject,
                 state,created_at,completed_at,replay_manifest) VALUES(:id,:subject_digest,:status_digest,
                 :provider_subject,:state,:created_at,:completed_at,CAST(:manifest AS jsonb))
-                ON CONFLICT(id) DO NOTHING"""),
+                ON CONFLICT(id) DO UPDATE SET
+                state=CASE WHEN account_deletions.state='completed' THEN 'completed' ELSE EXCLUDED.state END,
+                provider_subject=CASE WHEN account_deletions.state='completed' OR EXCLUDED.state='completed' THEN NULL ELSE EXCLUDED.provider_subject END,
+                completed_at=COALESCE(account_deletions.completed_at,EXCLUDED.completed_at)"""),
                 {**row, "manifest": json.dumps(manifest)},
             )
     return {"reapplied": count, "receipts": len(rows)}
