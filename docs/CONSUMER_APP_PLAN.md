@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 5, 2026
+Last updated: November 11, 2026
 
 ## Purpose of this document
 
@@ -53,6 +53,23 @@ Current limitations that make the private system unsuitable for public consumers
 - No consumer-grade monitoring, support, privacy, or store compliance
 
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
+
+## Backup/recovery release gate — November 11, 2026
+
+Felipe approves a read-only backup/recovery audit as the next v1 readiness task.
+The Mac family DB remains at `widget_devices`; account deletion is not deployed.
+Daily family snapshots are working and all 39 observed archive catalogs are
+readable. This audit performs no full restore. Family backup retention is not
+enforced, nested release copies exist, and no off-Mac family copy is verified.
+The separate legacy dashboard has its own Drive-synced backups; those do not
+protect the consumer family database. An existing Windows development dump is
+another scoped retention location. No backup, account or family data is deleted.
+Independent deletion-journal recovery, full isolated restore validation and
+finite retention across all known copies remain release gates. Audit evidence is
+in `docs/qa/backup-recovery-audit.md`; the proposed local tooling/test plan is
+`docs/plans/backup-recovery-hardening.md` and awaits implementation approval.
+Cloud storage, retention apply and live schedule/migration changes remain
+separate reviewed operational steps.
 
 ## Current consumer-app progress (November 5, 2026)
 
