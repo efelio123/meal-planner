@@ -82,6 +82,14 @@ separately; see `docs/qa/backup-recovery-hardening.md` for the narrow final-foll
 boundary. Nothing is deployed to the family Mac schedule/API/database. Independent
 off-Mac storage, key recovery, retention enforcement and log policy remain gates.
 
+The next concrete operational plan is `docs/plans/mac-backup-rollout.md`, proposed
+November 11. It covers a pre-deletion snapshot-only verification mode, protected
+Mac/Windows recovery keys, pinned age encryption, an initial real Drive read-back,
+and the daily family backup-job switch. It awaits approval because live jobs,
+new tools and real encrypted cloud copies were excluded from the local-tooling
+approval. Existing-backup expiry and durable off-host deletion-journal publication
+remain separate gates; Drive Desktop queueing is not proof of remote verification.
+
 ## Current consumer-app progress (November 5, 2026)
 
 Account deletion is implemented locally on `codex/account-deletion`, after
