@@ -67,7 +67,9 @@ another scoped retention location. No backup, account or family data is deleted.
 Independent deletion-journal recovery, full isolated restore validation and
 finite retention across all known copies remain release gates. Audit evidence is
 in `docs/qa/backup-recovery-audit.md`; the proposed local tooling/test plan is
-`docs/plans/backup-recovery-hardening.md` and awaits implementation approval.
+`docs/plans/backup-recovery-hardening.md`. Felipe approves local tooling and
+synthetic restore-test implementation on November 11; the VS Code coding agent
+owns implementation and this chat owns planning/review.
 Cloud storage, retention apply and live schedule/migration changes remain
 separate reviewed operational steps.
 

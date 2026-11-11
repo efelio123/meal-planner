@@ -1,8 +1,10 @@
 # Backup and deletion-aware recovery hardening
 
-Status: proposed November 11, 2026; implementation and live operational changes
-await Felipe's approval. Planning branch: `codex/backup-recovery-audit`, from
-`c959f88`. Evidence: `../qa/backup-recovery-audit.md`.
+Status: local tooling and synthetic restore-test implementation approved by
+Felipe on November 11, 2026 (`approved`). Live operational changes, existing
+backup deletion and cloud setup remain outside this approval. Planning branch:
+`codex/backup-recovery-audit`, from `c959f88`; approved plan/audit baseline
+`23924c5`. Evidence: `../qa/backup-recovery-audit.md`.
 
 ## Goal
 
