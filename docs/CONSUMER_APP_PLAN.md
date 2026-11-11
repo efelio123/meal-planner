@@ -68,10 +68,19 @@ Independent deletion-journal recovery, full isolated restore validation and
 finite retention across all known copies remain release gates. Audit evidence is
 in `docs/qa/backup-recovery-audit.md`; the proposed local tooling/test plan is
 `docs/plans/backup-recovery-hardening.md`. Felipe approves local tooling and
-synthetic restore-test implementation on November 11; the VS Code coding agent
-owns implementation and this chat owns planning/review.
+synthetic restore-test implementation on November 11, then explicitly assigns
+implementation to this chat and retires the separate coding-agent default.
 Cloud storage, retention apply and live schedule/migration changes remain
 separate reviewed operational steps.
+
+The approved local tooling is implemented on `codex/backup-recovery-hardening`:
+signed same-snapshot backup manifests, independent deletion-history checkpoints,
+network-isolated restore/migration/replay and dry-run retention inventory. Final
+recovery validation passes 46 tests, including nine real PostgreSQL17 scenarios.
+The full API run passes 337 with nine opt-in Docker cases skipped there and passed
+separately; see `docs/qa/backup-recovery-hardening.md` for the narrow final-follow-up
+boundary. Nothing is deployed to the family Mac schedule/API/database. Independent
+off-Mac storage, key recovery, retention enforcement and log policy remain gates.
 
 ## Current consumer-app progress (November 5, 2026)
 

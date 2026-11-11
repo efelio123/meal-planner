@@ -6,6 +6,11 @@ backup deletion and cloud setup remain outside this approval. Planning branch:
 `codex/backup-recovery-audit`, from `c959f88`; approved plan/audit baseline
 `23924c5`. Evidence: `../qa/backup-recovery-audit.md`.
 
+Implemented locally November 11 on `codex/backup-recovery-hardening`; final
+46-case recovery validation passes. Exact results and remaining deployment gates
+are in `../qa/backup-recovery-hardening.md`. This does not activate live backups,
+retention, account deletion or cloud storage.
+
 ## Goal
 
 Make backups verifiably recoverable and prevent an older restore from bringing
@@ -21,11 +26,11 @@ recovery documentation. No mobile UI changes or dependency upgrades are proposed
 Do not expand product deletion behavior or change the database schema in this
 slice without revising the plan.
 
-This chat owns audit/planning and review. The VS Code coding agent implements
-approved source/tooling by default, unless Felipe explicitly assigns it to this
-chat. A later Mac schedule/configuration rollout, existing-backup deletion and
-cloud storage setup each need the concrete reviewed operational plan; source
-approval alone does not authorize those actions.
+Felipe explicitly assigns implementation to this chat on November 11 and moves
+away from the separate VS Code coding-agent default. This chat owns the approved
+code, tests and review. Implementation branch: `codex/backup-recovery-hardening`,
+from approved `7dcd80a`. A later Mac schedule/configuration rollout, existing-backup
+deletion and cloud setup remain separate reviewed operational steps.
 
 ## Proposed local tooling
 

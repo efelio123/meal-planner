@@ -118,3 +118,14 @@ requires the existing private operator database/Clerk credentials. Protect/remov
 these sensitive review files under the operational retention policy; never commit
 them or put user identifiers into public logs. Active users use the ordinary
 freshly verified in-app/web flow instead.
+
+
+## Versioned backup/recovery follow-up — November 11
+
+The approved local tools now live under `meal_planner_api.recovery`; see
+`../../services/api/ops/README.md` for signed backup/checkpoint publication,
+identity-guarded isolated restore/replay and retention preview. They are not
+installed on the Mac's family job. Use their full isolated restore path when
+preparing the later rollout; a bare --offline acknowledgement on this older CLI
+still does not enforce network isolation itself. Validation and remaining
+checkpoint/off-Mac/retention limits are in `backup-recovery-hardening.md`.
