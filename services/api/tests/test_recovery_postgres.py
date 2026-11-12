@@ -331,3 +331,28 @@ def test_wrong_source_identity_cannot_publish_a_backup(world):
             w["docker"], replace(w["config"], system_id="1"), w["root"] / "snapshots"
         )
     assert not list((w["root"] / "snapshots").glob("snapshot-*"))
+
+
+def test_pre_deletion_snapshot_check_and_required_journal_gate(world):
+    from meal_planner_api.recovery.journal import snapshot_check
+
+    w = world
+    snap = backup(w["docker"], w["config"], w["root"] / "snapshots")
+    kwargs = {
+        "scope": w["config"].scope,
+        "postgres_image": w["pg"],
+        "runner_image": w["runner"],
+        "code_root": ROOT,
+    }
+    result = snapshot_check(w["docker"], snap, **kwargs)
+    assert (
+        result["snapshot_verified"]
+        and not result["deletion_replay_verified"]
+        and not result["activated"]
+    )
+    with pytest.raises(a.RecoveryError, match="scope"):
+        snapshot_check(w["docker"], snap, **{**kwargs, "scope": "another-deployment"})
+    config, _ = export_after_deletion(w, kinds=["sole"])
+    deletion_snapshot = backup(w["docker"], config, w["root"] / "deletion-snapshots")
+    with pytest.raises(a.RecoveryError, match="require journal"):
+        snapshot_check(w["docker"], deletion_snapshot, **kwargs)

@@ -5,7 +5,7 @@ import json
 import sys
 
 from .artifacts import RecoveryError, inventory, read_json
-from .journal import publish_journal, restore_check
+from .journal import publish_journal, restore_check, snapshot_check
 from .postgres import Docker, Source, backup
 
 
@@ -21,6 +21,9 @@ def main():
     p = commands.add_parser("inventory")
     p.add_argument("--root", action="append", required=True)
     p.add_argument("--scope", required=True)
+    p = commands.add_parser("snapshot-check")
+    for name in ["snapshot", "scope", "postgres-image", "runner-image", "code-root"]:
+        p.add_argument("--" + name, required=True)
     p = commands.add_parser("restore-check")
     for name in [
         "snapshot",
@@ -51,6 +54,15 @@ def main():
                     "checkpoint": str(checkpoint),
                     "off_host_durability_verified": False,
                 }
+        elif args.command == "snapshot-check":
+            result = snapshot_check(
+                Docker(),
+                args.snapshot,
+                scope=args.scope,
+                postgres_image=args.postgres_image,
+                runner_image=args.runner_image,
+                code_root=args.code_root,
+            )
         else:
             result = restore_check(
                 Docker(),

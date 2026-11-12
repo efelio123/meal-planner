@@ -128,6 +128,41 @@ def validate_journal(
     return p
 
 
+def _restore_and_compare(target, snapshot_root, backup):
+    target.restore(snapshot_root / "backup.dump")
+    with target.session() as session:
+        session.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;")
+        if fingerprints(session) != backup["fingerprints"]:
+            raise RecoveryError(
+                "Restored schema/data fingerprints differ from the source snapshot."
+            )
+        session.query("COMMIT;")
+
+
+def snapshot_check(
+    docker, snapshot_root, *, scope, postgres_image, runner_image, code_root
+):
+    """Pre-deletion schema only. Never manufactures a journal or migrates a DB."""
+    from .postgres import OwnedRestore
+
+    snapshot_root = safe_path(snapshot_root)
+    backup = verify_backup(snapshot_root, now=utc_now())
+    if backup["scope"] != scope:
+        raise RecoveryError("Snapshot belongs to another deployment scope.")
+    if "account_deletions" in backup["fingerprints"]["tables"]:
+        raise RecoveryError(
+            "Deletion-bearing snapshots require journal-aware recovery."
+        )
+    with OwnedRestore(docker, postgres_image, runner_image, code_root) as target:
+        _restore_and_compare(target, snapshot_root, backup)
+    return {
+        "snapshot_verified": True,
+        "deletion_replay_verified": False,
+        "activated": False,
+        "disposable_target_removed": True,
+    }
+
+
 def restore_check(
     docker,
     snapshot_root,
@@ -159,15 +194,7 @@ def restore_check(
         document, checkpoint, backup, scope=scope, max_age_seconds=max_age_seconds
     )
     with OwnedRestore(docker, postgres_image, runner_image, code_root) as target:
-        target.restore(snapshot_root / "backup.dump")
-        with target.session() as session:
-            session.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;")
-            observed = fingerprints(session)
-            if observed != backup["fingerprints"]:
-                raise RecoveryError(
-                    "Restored schema/data fingerprints differ from the source snapshot."
-                )
-            session.query("COMMIT;")
+        _restore_and_compare(target, snapshot_root, backup)
         result = target.worker(
             {
                 "manifest": manifest,
