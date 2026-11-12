@@ -104,11 +104,23 @@ logs remain a separate service-rollout task. Account deletion is still not enabl
 on the family deployment; no 30-day maximum-retention or zero-loss claim is made.
 
 
-Next proposed slice: `docs/plans/backup-retention-controls.md` prepares signed
-backup-copy tracking, guarded local expiry controls and a scoped local/cloud
-preview. It awaits approval; real expiry and recurring activation require the
-concrete candidate/rollout review. Deletion-history publication follows separately
-before enabling account deletion on the family deployment.
+November 11 retention follow-up: Felipe approved
+`docs/plans/backup-retention-controls.md`; implementation `70764f8` on
+`codex/backup-retention-controls` adds signed backup-copy tracking, one-hour
+expiry previews and explicitly approved, guarded local cleanup. All 104 targeted
+Mac tests pass, including 10 real PostgreSQL scenarios. Windows passes 76 with
+18 platform/link skips, all covered by the Mac run. The actual read-only family
+report protects the signed generation, flags 39 legacy Mac dumps and one known
+Windows dump for review, and finds no executable expiry candidates. One Drive
+object and revision are observed; fresh downloaded ciphertext matches the prior
+verified recovery. Scoped cloud-trash enumeration remains unreliable, so cleanup
+is blocked. See `docs/qa/backup-retention-controls.md`.
+
+No real backup expiry, new daily-writer deployment or schedule change occurred.
+Concrete legacy/cloud expiry and recurring activation require review. Durable
+deletion-history publication and its loss-window decision follow separately before
+enabling account deletion on the family deployment. Retention is not yet enforced
+end to end.
 
 ## Current consumer-app progress (November 5, 2026)
 

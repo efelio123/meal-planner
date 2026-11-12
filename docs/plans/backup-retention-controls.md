@@ -6,6 +6,13 @@ Implementation branch: `codex/backup-retention-controls`, from approved plan
 commit `bf29258`. This is the next slice after `mac-backup-rollout.md`.
 No live cleanup or schedule change is authorized by this approval.
 
+Implementation and read-only review completed at `70764f8`: 104 targeted Mac
+tests pass, including native expiry on fictional roots and 10 disposable
+PostgreSQL scenarios. The actual family preview has no executable candidates;
+39 legacy Mac dumps and the known Windows dump remain review-required.
+Cloud trash enumeration is unverified and blocks cleanup. See
+`../qa/backup-retention-controls.md`. No real backup was deleted or job changed.
+
 ## Goal
 
 Make the agreed 30-day database-backup policy enforceable and reviewable across
