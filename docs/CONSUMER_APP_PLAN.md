@@ -122,15 +122,24 @@ deletion-history publication and its loss-window decision follow separately befo
 enabling account deletion on the family deployment. Retention is not yet enforced
 end to end.
 
-November 12 proposed next slice: docs/plans/durable-deletion-history.md recommends
-a separate no-billing Spark/Firestore authority for encrypted deletion records and
-transactional completeness checkpoints, while full snapshots remain in Drive.
-Felipe confirms recovery storage must acknowledge preparation before erasure;
-outages should show a retry message. Open/interrupted operations must block
-recovery rather than silently accepting an older export. The provider design,
-new client/binary dependencies and implementation await plan approval; provider
-resources/IAM and family rollout remain separately reviewed gates. No service,
-credential, migration or data change was made during planning.
+November 12 deletion-history source follow-up: Felipe approved
+`docs/plans/durable-deletion-history.md`; implementation `8957d26` on
+`codex/durable-deletion-history` completes source/disposable-test gate A. Encrypted
+PREPARED acknowledgement is required before erasure; publication/provider work
+has separate retry/completion state. Open operations block recovery, and only
+current fenced authority plus offline replay can produce operator readiness.
+The migration is `deletion_history`. Full disposable API validation passes 423
+tests with zero skips, plus 11 separate real PostgreSQL recovery scenarios.
+The 11 mobile tests and 35 website tests/build pass. A real Windows synthetic key copy decrypts Linux-produced
+records; its authenticated journal restores/replays in another isolated Mac DB.
+See `docs/qa/durable-deletion-history.md` for exact historical/final boundaries.
+
+No real Firestore resource or credential has been created/tested. The concrete
+proposal in `docs/plans/deletion-history-provider-pilot.md` awaits its separate
+resource/IAM approval. Family API/schema/jobs remain unchanged at widget_devices.
+Provider acceptance, historical receipt bootstrap, journal-aware daily backup
+verification, retention/log enforcement and offline key custody remain gates
+before a separately reviewed family rollout. No zero-loss/public-ready claim.
 
 ## Current consumer-app progress (November 5, 2026)
 

@@ -8,6 +8,12 @@ Implementation branch codex/durable-deletion-history, from approved plan 0bf0f16
 This approval covers source/dependencies/disposable tests. Concrete provider setup
 and family rollout retain the separate review gates below.
 
+Gate A delivered at 8957d26: 423 disposable API tests, 11 separate PostgreSQL
+recovery scenarios, 11 mobile tests and 35 website tests/build pass. Windows authenticates Linux-encrypted synthetic
+records with independent key copies; those artifacts restore/replay on the Mac.
+See [validation evidence](../qa/durable-deletion-history.md). Gate B remains
+unapproved/unverified; see the [concrete provider proposal](deletion-history-provider-pilot.md).
+
 ## Goal and current boundary
 
 Ensure restoring an old app backup cannot silently revive deleted users or removed
@@ -183,9 +189,9 @@ and tests. No success claim for the provider or family rollout before those gate
 ## Review decisions
 
 Confirmed by Felipe: require recovery storage before erasure; show retry on outage.
-Still for approval: the Firestore-based design, exact dependency/binary scope and
-source/test work above. Provider resources/IAM and family deployment get their own
-concrete reviews. If Firestore cannot operate within the no-billing constraints,
+Approved and implemented: the Firestore-based design, dependency/binary scope and
+source/test work above. Provider resources/IAM and family deployment still require
+their own concrete reviews. If Firestore cannot operate within the no-billing constraints,
 return with alternatives before implementing a different provider.
 
 ## Official references checked November 12, 2026
