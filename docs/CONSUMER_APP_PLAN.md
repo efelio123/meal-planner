@@ -79,16 +79,29 @@ network-isolated restore/migration/replay and dry-run retention inventory. Final
 recovery validation passes 46 tests, including nine real PostgreSQL17 scenarios.
 The full API run passes 337 with nine opt-in Docker cases skipped there and passed
 separately; see `docs/qa/backup-recovery-hardening.md` for the narrow final-follow-up
-boundary. Nothing is deployed to the family Mac schedule/API/database. Independent
-off-Mac storage, key recovery, retention enforcement and log policy remain gates.
+boundary. At completion of that local-tooling slice, nothing was deployed to
+the family Mac schedule/API/database; the operational follow-up below updates
+off-Mac storage, key recovery and scheduling. Retention and log policy remain gates.
 
-The next concrete operational plan is `docs/plans/mac-backup-rollout.md`, proposed
-November 11. It covers a pre-deletion snapshot-only verification mode, protected
-Mac/Windows recovery keys, pinned age encryption, an initial real Drive read-back,
-and the daily family backup-job switch. It awaits approval because live jobs,
-new tools and real encrypted cloud copies were excluded from the local-tooling
-approval. Existing-backup expiry and durable off-host deletion-journal publication
-remain separate gates; Drive Desktop queueing is not proof of remote verification.
+November 11 operational follow-up: Felipe approved and this chat completed
+`docs/plans/mac-backup-rollout.md` on `codex/mac-backup-rollout` (code `bd18a71`).
+The family backup job now creates signed daily snapshots, fully restores/compares
+them in disposable isolated databases, encrypts with pinned age 1.3.2, and queues
+only ciphertext in a private child of the existing Drive sync folder. The first
+real cloud copy was fetched through Drive, hash-checked, decrypted/authenticated
+using protected Windows recovery-key copies, and restored/compared again in an
+isolated Mac database. The 03:15 Arizona job and guarded login run are active;
+launchd exited 0, family HTTPS health passes, schema stays `widget_devices`.
+All 62 targeted tests pass on the Mac, including 10 real PostgreSQL scenarios.
+See `docs/qa/mac-backup-rollout.md`.
+
+Protected key copies now exist on both owned computers; an independent offline/
+password-manager copy is still user-managed and unverified. Later Drive uploads
+are queued, not automatically read-back verified. Existing-backup retention apply,
+cloud trash/revisions, durable off-host deletion-journal/checkpoint publication
+and its acceptable loss window remain separate gates. The API's unbounded Docker
+logs remain a separate service-rollout task. Account deletion is still not enabled
+on the family deployment; no 30-day maximum-retention or zero-loss claim is made.
 
 ## Current consumer-app progress (November 5, 2026)
 

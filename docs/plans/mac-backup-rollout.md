@@ -1,10 +1,13 @@
 # Mac family backup rollout
 
-Status: proposed November 11, 2026. Felipe asks to prepare the concrete rollout
-plan after local tooling acceptance. This plan introduces live schedule changes,
-protected key copies, a free encryption tool and encrypted cloud copies; those
-were excluded from the earlier source-tooling approval and await this review.
-Branch: `codex/mac-backup-rollout-plan`, from clean `46eea4b`.
+Status: completed November 11, 2026 after Felipe's explicit approval ("Approved").
+Implementation: `bd18a71` on `codex/mac-backup-rollout`, from approved plan commit
+`f016344`. Planning began on `codex/mac-backup-rollout-plan`, from `46eea4b`.
+All live gates below passed in order: signed real snapshot, isolated restore,
+encrypted Drive upload/read-back, Windows-key decrypt/authentication, recovered
+archive restore, and family backup-job activation. See
+`../qa/mac-backup-rollout.md` for evidence and remaining release gates.
+Old backup deletion and broader API/provider/app rollout remain excluded.
 
 ## Goal and boundary
 
