@@ -44,7 +44,7 @@ async function showStatus(receipt) {
     try { sessionStorage.setItem(receiptKey, JSON.stringify({ ...receipt, accepted: true })); } catch { /* The pre-submit receipt is already saved. Never postpone sign-out for this update. */ }
     if (clerk.session && (!clerk.user || clerk.user.id === receipt.userId)) await clerk.signOut().catch(() => undefined);
     busy = false;
-    reset(node('h2', result.state === 'completed' ? 'Account deleted' : 'Deletion is processing'), node('p', result.state === 'completed' ? 'Your Meal Planner account and sign-in have been deleted.' : 'Your access has been removed. Sign-in cleanup will continue on the server; you can return here to check its status.'), node('p', 'Previously exported calendar events remain in Calendar. Offline devices clear their cached data when they reconnect.'));
+    reset(node('h2', result.state === 'completed' ? 'Account deleted' : 'Deletion is processing'), node('p', result.state === 'completed' ? 'Your Meal Planner account and sign-in have been deleted.' : 'Your app access has been removed. We’re finishing account deletion. You can return here to check its status.'), node('p', 'Previously exported calendar events remain in Calendar. Offline devices clear their cached data when they reconnect.'));
     if (result.state !== 'completed') root.append(button('Check status', () => showStatus(receipt)));
     root.append(button('Finish', finishDeletion));
   } catch (reason) {

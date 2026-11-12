@@ -25,7 +25,9 @@ def require_offline_network():
 def recover(document):
     # No credentials from the runner image/environment are accepted for recovery.
     for name in list(os.environ):
-        if name.startswith(("CLERK_", "ACCOUNT_", "DATABASE_")):
+        if name.startswith(
+            ("CLERK_", "ACCOUNT_", "DATABASE_", "GOOGLE_", "FIRESTORE_", "GCLOUD_")
+        ):
             os.environ.pop(name, None)
     os.environ["ACCOUNT_DELETION_SECRET"] = document["key"]
     os.environ["DATABASE_URL"] = (
@@ -90,7 +92,9 @@ def recover(document):
                         "Recovered receipt is older than the authoritative deletion history."
                     )
         return {
-            "ready_for_operator_review": True,
+            "offline_replay_verified": True,
+            "authoritative_history_verified": False,
+            "ready_for_operator_review": False,
             "activated": False,
             "provider_calls": 0,
             "loopback_only_network": True,

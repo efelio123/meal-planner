@@ -141,6 +141,19 @@ def execute(doc):
         )
         deletion.get_clerk_client = lambda: provider
         if doc["task"] == "delete":
+            from history_fixture import make_authority
+
+            from meal_planner_api import deletion_history as history
+
+            codec = None
+            if doc.get("native_age"):
+                from meal_planner_api.recovery.authority import AgeCodec
+
+                codec = AgeCodec(doc["native_age"])
+            authority = make_authority(
+                engine, scope=doc.get("scope", "synthetic-history"), codec=codec
+            )
+            history.backend = lambda engine=None: authority
             if doc.get("pending"):
                 provider.users.delete.side_effect = TimeoutError()
             kinds = doc.get("kinds", ["handoff", "remove", "sole"])
@@ -167,8 +180,43 @@ def execute(doc):
                     True,
                     engine,
                 )
-            return {"fixture_provider_calls": provider.users.delete.call_count}
+            result = {"fixture_provider_calls": provider.users.delete.call_count}
+            if doc.get("return_history"):
+                import base64
+
+                head, records = authority.store.view()
+                result["head"] = head
+                result["records"] = {
+                    k: {
+                        "header": v["header"],
+                        "ciphertext": base64.b64encode(v["ciphertext"]).decode(),
+                    }
+                    for k, v in records.items()
+                }
+            return result
         if doc["task"] == "finish_pending":
+            from history_fixture import make_authority
+
+            from meal_planner_api import deletion_history as history
+
+            authority = make_authority(engine)
+            history.backend = lambda engine=None: authority
+            with engine.connect() as c:
+                rows = (
+                    c.execute(text(history.ROW_SQL.split(" WHERE")[0])).mappings().all()
+                )
+            for row in rows:
+                pending = {
+                    **dict(row),
+                    "state": "pending",
+                    "completed_at": None,
+                    "provider_subject": row["provider_subject"]
+                    or "synthetic-completed",
+                }
+                authority.publish(pending, "prepared")
+                authority.publish(pending, "accepted")
+                if row["state"] == "completed":
+                    authority.publish(dict(row), "completed")
             with engine.begin() as c:
                 c.execute(
                     text(

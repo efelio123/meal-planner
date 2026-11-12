@@ -123,6 +123,19 @@ def replay_ledger(engine, ledger):
                 completed_at=COALESCE(account_deletions.completed_at,EXCLUDED.completed_at)"""),
                 {**row, "manifest": json.dumps(manifest)},
             )
+            if c.execute(
+                text("SELECT to_regclass('account_deletion_publications') IS NOT NULL")
+            ).scalar_one():
+                c.execute(
+                    text("""INSERT INTO account_deletion_publications
+                    (deletion_id,phase,confirmed_at) SELECT id,
+                    CASE WHEN state='completed' THEN 'completed' ELSE 'accepted' END,
+                    CURRENT_TIMESTAMP FROM account_deletions WHERE id=:id
+                    ON CONFLICT(deletion_id) DO UPDATE SET
+                    phase=CASE WHEN account_deletion_publications.phase='completed'
+                    THEN 'completed' ELSE EXCLUDED.phase END"""),
+                    {"id": row["id"]},
+                )
     return {"reapplied": count, "receipts": len(rows)}
 
 

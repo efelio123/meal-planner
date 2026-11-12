@@ -4,7 +4,16 @@ import argparse
 import json
 import sys
 
-from .artifacts import RecoveryError, file_hash, inventory, read_json
+from .artifacts import (
+    RecoveryError,
+    canonical,
+    file_hash,
+    inventory,
+    publish,
+    read_json,
+    seal,
+    unseal,
+)
 from .journal import publish_journal, restore_check, snapshot_check
 from .postgres import Docker, Source, backup
 
@@ -43,9 +52,82 @@ def main():
     p.add_argument("--report", required=True)
     p.add_argument("--approved-sha256", required=True)
     p.add_argument("--execute-local-expiry", action="store_true")
+    for name in [
+        "history-initialize",
+        "history-status",
+        "history-fence",
+        "history-recover",
+    ]:
+        p = commands.add_parser(name)
+        p.add_argument("--config", required=True)
+        if name == "history-initialize":
+            p.add_argument("--acknowledge-empty-authority", action="store_true")
+        elif name == "history-fence":
+            p.add_argument("--output-root", required=True)
+        elif name == "history-recover":
+            p.add_argument("--fence-file", required=True)
+            for field in ["snapshot", "journal-root", "checkpoint-root"]:
+                p.add_argument("--" + field, required=True)
     args = parser.parse_args()
     try:
-        if args.command in {"retention-preview", "retention-apply"}:
+        if args.command.startswith("history-"):
+            from .authoritative import operator, recover
+
+            config = read_json(args.config)
+            with operator(config) as authority:
+                if args.command == "history-initialize":
+                    if not args.acknowledge_empty_authority:
+                        raise RecoveryError(
+                            "Explicit new-authority setup acknowledgement required."
+                        )
+                    result = {"initialized": authority.initialize()}
+                elif args.command == "history-status":
+                    result = authority.health()
+                elif args.command == "history-fence":
+                    token = authority.fence()
+                    path = (
+                        publish(
+                            args.output_root,
+                            "fence",
+                            {
+                                "fence.json": canonical(
+                                    seal(
+                                        {
+                                            "token": token,
+                                            "epoch": authority.epoch,
+                                            "scope": authority.scope,
+                                        },
+                                        "deletion-recovery-fence-v1",
+                                    )
+                                )
+                            },
+                        )
+                        / "fence.json"
+                    )
+                    result = {"fence_file": str(path), "deletions_fenced": True}
+                else:
+                    fence = unseal(
+                        read_json(args.fence_file), "deletion-recovery-fence-v1"
+                    )
+                    if (
+                        fence["epoch"] != authority.epoch
+                        or fence["scope"] != authority.scope
+                    ):
+                        raise RecoveryError(
+                            "Recovery fence belongs to another authority."
+                        )
+                    result = recover(
+                        authority,
+                        fence["token"],
+                        args.snapshot,
+                        args.journal_root,
+                        args.checkpoint_root,
+                        docker=Docker(),
+                        postgres_image=config["postgres_image"],
+                        runner_image=config["runner_image"],
+                        code_root=config["code_root"],
+                    )
+        elif args.command in {"retention-preview", "retention-apply"}:
             from .retention import apply_local, operator_key, write_preview
 
             config = read_json(args.config)

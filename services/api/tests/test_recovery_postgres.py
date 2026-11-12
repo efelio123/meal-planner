@@ -105,7 +105,7 @@ def export_after_deletion(w, **kwargs):
         w["config"].database,
         "postgres",
         w["config"].scope,
-        "account_deletion",
+        "deletion_history",
         w["config"].system_id,
     )
     return config, publish_journal(
@@ -136,7 +136,7 @@ def test_real_dump_source_loss_migration_replay_and_handoffs(world):
         with target.session() as session:
             assert fingerprints(session) == payload["fingerprints"]
         result = target.worker(recovery_input(snap, journal, checkpoint, config.scope))
-        assert result["ready_for_operator_review"] and not result["activated"]
+        assert result["offline_replay_verified"] and not result["activated"]
         assert (
             result["replay"]["reapplied"] == 3
             and result["repeat_replay"]["reapplied"] == 0
@@ -192,7 +192,7 @@ def test_real_dump_source_loss_migration_replay_and_handoffs(world):
         code_root=ROOT,
     )
     assert report["disposable_target_removed"] and report["snapshot_fingerprints_match"]
-    assert report["ready_for_operator_review"] and not report["activated"]
+    assert report["offline_replay_verified"] and not report["activated"]
 
 
 def test_old_pending_receipt_advances_to_completed_without_resurrection(world):
@@ -215,7 +215,7 @@ def test_old_pending_receipt_advances_to_completed_without_resurrection(world):
         code_root=ROOT,
     )
     assert result["replay"]["reapplied"] == 0
-    assert result["ready_for_operator_review"]
+    assert result["offline_replay_verified"]
 
 
 def test_pending_cleanup_is_recovered_without_provider_calls(world):
@@ -363,3 +363,92 @@ def test_pre_deletion_snapshot_check_and_required_journal_gate(world):
     deletion_snapshot = backup(w["docker"], config, w["root"] / "deletion-snapshots")
     with pytest.raises(a.RecoveryError, match="require journal"):
         snapshot_check(w["docker"], deletion_snapshot, **kwargs)
+
+
+def test_authoritative_native_history_recovers_after_source_loss(world, monkeypatch):
+    import base64
+    import subprocess
+
+    from history_fixture import MemoryStore
+
+    from meal_planner_api.recovery.authoritative import recover
+    from meal_planner_api.recovery.authority import AgeCodec, Authority
+
+    w = world
+    executable = os.environ["RECOVERY_AGE_EXECUTABLE"]
+    root = a.private_root(w["root"] / "independent-keys")
+    identity = root / "identity"
+    keygen = Path(executable).with_name("age-keygen")
+    subprocess.run([str(keygen), "-o", str(identity)], capture_output=True, check=True)
+    identity.chmod(0o600)
+    recipient = subprocess.check_output(
+        [str(keygen), "-y", str(identity)], text=True
+    ).strip()
+    copied_identity = root / "independent-identity"
+    a.private_file(copied_identity, identity.read_bytes())
+    copied_hmac = root / "independent-hmac"
+    a.private_file(copied_hmac, a.secret())
+    snap = backup(w["docker"], w["config"], w["root"] / "snapshots")
+    fixture_task(w["source"], "migrate")
+    native = json.loads(os.environ["RECOVERY_LINUX_AGE_CONFIG"])
+    cloud = fixture_task(
+        w["source"],
+        "delete",
+        ids=w["ids"],
+        scope=w["config"].scope,
+        native_age={**native, "recipient": recipient},
+        return_history=True,
+    )
+    # Preserve only fictional encrypted transport data for the Windows-key drill.
+    a.private_file(root / "native-cloud-view.json", a.canonical(cloud))
+    a.private_file(
+        root / "native-drill-context.json",
+        a.canonical(
+            {
+                "snapshot": str(snap),
+                "scope": w["config"].scope,
+                "recipient": recipient,
+            }
+        ),
+    )
+    w["source"].close()
+    identity.unlink()
+    monkeypatch.setenv("ACCOUNT_DELETION_SECRET", copied_hmac.read_text())
+    store = MemoryStore()
+    store.head = cloud["head"]
+    store.records = {
+        k: {"header": v["header"], "ciphertext": base64.b64decode(v["ciphertext"])}
+        for k, v in cloud["records"].items()
+    }
+    authority = Authority(
+        store,
+        AgeCodec(
+            {
+                "age_executable": executable,
+                "age_sha256": a.file_hash(executable),
+                "recipient": recipient,
+                "identity_file": str(copied_identity),
+            }
+        ),
+        scope=w["config"].scope,
+        source=store.head["payload"]["source"],
+        epoch=store.head["payload"]["epoch"],
+    )
+    token = authority.fence()
+    result = recover(
+        authority,
+        token,
+        snap,
+        w["root"] / "cloud-journal",
+        w["root"] / "cloud-checkpoint",
+        docker=w["docker"],
+        postgres_image=w["pg"],
+        runner_image=w["runner"],
+        code_root=ROOT,
+    )
+    assert (
+        result["ready_for_operator_review"] and result["authoritative_history_verified"]
+    )
+    assert not result["activated"] and result["provider_calls"] == 0
+    assert result["deleted_identities_absent"] and result["replay"]["reapplied"] == 3
+    assert result["fence_remains_held"]

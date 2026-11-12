@@ -67,3 +67,18 @@ it('ignores a late deletion result after switching accounts', async () => {
   await act(async () => { complete({ state: 'completed', created_at: '', completed_at: '' }); });
   expect(accept).not.toHaveBeenCalled();
 });
+
+it('keeps the reviewed choices and session when recovery storage is unavailable before erasure', async () => {
+  const message = 'We couldn’t start account deletion safely. Please try again later.';
+  jest.mocked(deletionApi.confirm).mockRejectedValue(
+    new DeletionError('ACCOUNT_DELETION_RECOVERY_UNAVAILABLE', message));
+  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+    buttons?.find(button => button.style === 'destructive')?.onPress?.();
+  });
+  await openConfirm();
+  await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+  expect(accept).not.toHaveBeenCalled();
+  expect(screen.getByRole('checkbox', { name: 'I understand that deleting my account is permanent' })
+    .props.accessibilityState.checked).toBe(true);
+  expect(deletionApi.preview).toHaveBeenCalledTimes(1);
+});

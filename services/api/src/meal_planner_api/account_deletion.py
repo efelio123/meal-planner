@@ -17,6 +17,7 @@ from clerk_backend_api.models import ClerkBaseError
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from meal_planner_api import deletion_history as history
 from meal_planner_api.auth import (
     CurrentIdentity,
     get_clerk_client,
@@ -612,7 +613,8 @@ def confirm(
                 .one_or_none()
             )
         if prior and prior["id"] == request_id:
-            return {k: prior[k] for k in ("state", "created_at", "completed_at")}
+            with engine.connect() as c:
+                return history.public_state(c, prior)
         raise
     expected = _parse_preview(identity, preview_token, request_id)
     with engine.begin() as c:
@@ -636,7 +638,7 @@ def confirm(
                 raise problem(
                     "ACCOUNT_DELETED", "Account deletion has already started.", 403
                 )
-            return {k: existing[k] for k in ("state", "created_at", "completed_at")}
+            return history.public_state(c, existing)
         # Do not lock the user before household locks: existing mutations lock the household first.
         user = _user(c, identity)
         homes = _home_ids(c, user)
@@ -684,17 +686,43 @@ def confirm(
                     "Confirm deletion of households with no remaining members.",
                     400,
                 )
-        c.execute(
-            text("""INSERT INTO account_deletions(id,subject_digest,provider_subject,status_digest,replay_manifest)
-            VALUES(:id,:subject,:provider,:receipt,CAST(:manifest AS jsonb))"""),
-            {
-                "id": request_id,
-                "subject": fingerprint,
-                "provider": identity.subject,
-                "receipt": digest("status:" + receipt),
-                "manifest": json.dumps({"actor_id": user["id"], "choices": choices}),
-            },
+        publication_ready = c.execute(
+            text("SELECT to_regclass('account_deletion_publications') IS NOT NULL")
+        ).scalar_one()
+        if not publication_ready:
+            raise problem(
+                "ACCOUNT_DELETION_UNAVAILABLE",
+                "Account deletion is temporarily unavailable. Please try again later.",
+                503,
+            )
+        row = (
+            c.execute(
+                text("""INSERT INTO account_deletions(id,subject_digest,provider_subject,status_digest,replay_manifest)
+            VALUES(:id,:subject,:provider,:receipt,CAST(:manifest AS jsonb))
+            RETURNING id::text,subject_digest,provider_subject,status_digest,replay_manifest,
+            state,created_at,completed_at"""),
+                {
+                    "id": request_id,
+                    "subject": fingerprint,
+                    "provider": identity.subject,
+                    "receipt": digest("status:" + receipt),
+                    "manifest": json.dumps(
+                        {"actor_id": user["id"], "choices": choices}
+                    ),
+                },
+            )
+            .mappings()
+            .one()
         )
+        try:
+            authority = history.backend(engine)
+            history.prepare(c, row, authority)
+        except Exception:  # noqa: BLE001 - bound all encryption/provider errors
+            raise problem(
+                "ACCOUNT_DELETION_RECOVERY_UNAVAILABLE",
+                "We couldn’t start account deletion safely. Please try again later.",
+                503,
+            ) from None
         _erase_app_data(c, user, current, decisions)
     process_job(request_id, engine=engine)
     return status(receipt, engine=engine)
@@ -717,7 +745,7 @@ def status(receipt, *, engine=None):
         limit(c, "status", receipt, 60)
         row = (
             c.execute(
-                text("""SELECT state,created_at,completed_at FROM account_deletions
+                text("""SELECT id::text,state,created_at,completed_at FROM account_deletions
             WHERE status_digest=:digest AND created_at>CURRENT_TIMESTAMP-INTERVAL '30 days'"""),
                 {"digest": digest("status:" + receipt)},
             )
@@ -730,15 +758,13 @@ def status(receipt, *, engine=None):
                 "This deletion status link has expired.",
                 404,
             )
-        return {
-            "state": row["state"],
-            "created_at": row["created_at"],
-            "completed_at": row["completed_at"],
-        }
+        return history.public_state(c, row)
 
 
 def process_job(job_id, *, engine=None):
     engine = engine or get_engine()
+    if not history.synchronize(engine, job_id):
+        return
     with engine.begin() as c:
         row = (
             c.execute(
@@ -751,6 +777,7 @@ def process_job(job_id, *, engine=None):
             .one_or_none()
         )
     if not row:
+        history.synchronize(engine, job_id)
         return
     failure = None
     try:
@@ -799,28 +826,35 @@ def process_job(job_id, *, engine=None):
                 lease_until=NULL,last_error=NULL WHERE id=:id AND state='pending'"""),
                 {"id": job_id},
             )
+    if not failure:
+        history.synchronize(engine, job_id)
 
 
 def run_pending(engine=None, maximum=50):
     engine = engine or get_engine()
     key()
     with engine.connect() as c:
+        history.require_schema(c)
         ids = list(
             c.execute(
-                text("""SELECT id::text FROM account_deletions WHERE state='pending'
-            AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<clock_timestamp())
-            ORDER BY next_attempt_at LIMIT :maximum"""),
+                text("""SELECT d.id::text FROM account_deletions d
+            JOIN account_deletion_publications p ON p.deletion_id=d.id
+            WHERE (d.state='pending' OR p.phase<>'completed')
+            AND p.next_attempt_at<=clock_timestamp() AND d.next_attempt_at<=clock_timestamp()
+            AND (d.lease_until IS NULL OR d.lease_until<clock_timestamp())
+            ORDER BY p.next_attempt_at,d.next_attempt_at LIMIT :maximum"""),
                 {"maximum": maximum},
             ).scalars()
         )
     for identifier in ids:
         process_job(identifier, engine=engine)
+    try:
+        recovery = {"available": True, **history.backend(engine).health()}
+    except Exception:  # noqa: BLE001 - bounded private status only
+        recovery = {"available": False}
     with engine.begin() as c:
-        c.execute(
-            text(
-                "DELETE FROM account_deletions WHERE state='completed' AND completed_at<clock_timestamp()-INTERVAL '90 days'"
-            )
-        )
+        # Expiry must account for independent authority and every retained snapshot.
+        # Never purge replay instructions on an unreviewed age-only schedule.
         c.execute(
             text(
                 "DELETE FROM account_deletion_rate_limits WHERE bucket<EXTRACT(EPOCH FROM clock_timestamp())/60-120"
@@ -828,9 +862,10 @@ def run_pending(engine=None, maximum=50):
         )
         return {
             "attempted": len(ids),
+            "recovery": recovery,
             "overdue": c.execute(
                 text(
-                    "SELECT count(*) FROM account_deletions WHERE state='pending' AND created_at<clock_timestamp()-INTERVAL '24 hours'"
+                    "SELECT count(*) FROM account_deletions d LEFT JOIN account_deletion_publications p ON p.deletion_id=d.id WHERE (d.state='pending' OR p.phase IS DISTINCT FROM 'completed') AND d.created_at<clock_timestamp()-INTERVAL '24 hours'"
                 )
             ).scalar_one(),
         }

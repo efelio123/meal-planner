@@ -16,12 +16,14 @@ import pytest
 from clerk_backend_api.models.clerkerror import ClerkError
 from clerk_backend_api.models.clerkerrors import ClerkErrors, ClerkErrorsData
 from fastapi import FastAPI, HTTPException
+from history_fixture import make_authority
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from meal_planner_api import account_deletion as deletion
 from meal_planner_api import account_deletion_ops as ops
+from meal_planner_api import deletion_history as history
 from meal_planner_api import meal_planning, onboarding
 from meal_planner_api.account_deletion_routes import AccountCORSMiddleware
 from meal_planner_api.auth import CurrentIdentity
@@ -50,6 +52,8 @@ def world(monkeypatch):
     )
     monkeypatch.setattr(deletion, "get_clerk_client", lambda: provider)
     monkeypatch.setattr(deletion, "get_engine", lambda: engine)
+    authority = make_authority(engine)
+    monkeypatch.setattr(history, "backend", lambda engine=None: authority)
     people, homes = [], []
 
     def person(label="person"):
@@ -106,7 +110,11 @@ def world(monkeypatch):
         return home, owner, member
 
     state = SimpleNamespace(
-        engine=engine, person=person, household=household, provider=provider
+        engine=engine,
+        person=person,
+        household=household,
+        provider=provider,
+        authority=authority,
     )
     try:
         yield state
@@ -119,6 +127,11 @@ def world(monkeypatch):
                     deletion._purge_home(c, home)
             for actor, identity in people:
                 c.execute(text("DELETE FROM users WHERE id=:actor"), {"actor": actor})
+                c.execute(
+                    text("""DELETE FROM account_deletion_publications
+                    WHERE deletion_id IN (SELECT id FROM account_deletions WHERE subject_digest=:digest)"""),
+                    {"digest": deletion.subject_digest(identity)},
+                )
                 c.execute(
                     text("DELETE FROM account_deletions WHERE subject_digest=:digest"),
                     {"digest": deletion.subject_digest(identity)},
@@ -355,10 +368,15 @@ def test_sole_member_purges_archived_content_and_same_email_new_subject_has_no_a
             {"id": rid},
         )
     with world.engine.connect() as c:
-        assert c.execute(
-            text("SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"),
-            {"id": home},
-        ).scalar_one() == 1
+        assert (
+            c.execute(
+                text(
+                    "SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"
+                ),
+                {"id": home},
+            ).scalar_one()
+            == 1
+        )
     preview, choices = review(world, identity)
     assert preview["households"][0]["delete_household"]
     assert confirm(world, identity, preview, choices)["state"] == "completed"
@@ -369,10 +387,15 @@ def test_sole_member_purges_archived_content_and_same_email_new_subject_has_no_a
             ).scalar_one()
             == 0
         )
-        assert c.execute(
-            text("SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"),
-            {"id": home},
-        ).scalar_one() == 0
+        assert (
+            c.execute(
+                text(
+                    "SELECT count(*) FROM catalog_household_seed_sets WHERE household_id=:id"
+                ),
+                {"id": home},
+            ).scalar_one()
+            == 0
+        )
     monkeypatch.setattr(
         onboarding, "_profile_for", lambda _: (email, "New Person", None)
     )
@@ -511,6 +534,10 @@ def test_restore_ledger_reapplies_original_decisions_and_rejects_tampering(world
         ledger
     )
     with world.engine.begin() as c:
+        c.execute(
+            text("DELETE FROM account_deletion_publications WHERE deletion_id=:id"),
+            {"id": preview["request_id"]},
+        )
         c.execute(
             text("DELETE FROM account_deletions WHERE id=:id"),
             {"id": preview["request_id"]},
@@ -718,6 +745,8 @@ def test_populated_additive_migration_preserves_content_and_allows_erased_author
         transaction = c.begin()
         try:
             migration.op = Operations(MigrationContext.configure(c))
+            # This historical migration test deliberately recreates its old schema.
+            c.execute(text("DROP TABLE account_deletion_publications"))
             migration.downgrade()
             item = food(c, home, actor, "Existing ingredient")
             rid = recipe(c, home, actor, item, "Existing recipe")
@@ -878,7 +907,7 @@ def test_provider_failures_never_claim_success_without_verified_absence(
     assert world.provider.users.delete.call_args.kwargs["retries"] is None
 
 
-def test_completed_receipts_expire_after_retention_without_retaining_provider_subject(
+def test_completed_receipts_remain_until_reviewed_recovery_retention(
     world,
 ):
     _, identity, _ = world.person()
@@ -893,7 +922,7 @@ def test_completed_receipts_expire_after_retention_without_retaining_provider_su
         )
     deletion.run_pending(world.engine)
     with world.engine.connect() as c:
-        assert not c.execute(
+        assert c.execute(
             text("SELECT 1 FROM account_deletions WHERE id=:id"),
             {"id": preview["request_id"]},
         ).scalar_one_or_none()
@@ -966,34 +995,57 @@ def test_operator_missing_identity_remediation_requires_verified_absence_and_exp
     # Cleanup the test-only Clerk-provider receipt too; the fixture tracks original test subjects.
     with world.engine.begin() as c:
         c.execute(
+            text("DELETE FROM account_deletion_publications WHERE deletion_id=:id"),
+            {"id": document["request_id"]},
+        )
+        c.execute(
             text("DELETE FROM account_deletions WHERE id=:id"),
             {"id": document["request_id"]},
         )
 
 
-def test_retry_worker_never_calls_provider_for_a_subject_outside_the_test_allowlist(world,monkeypatch):
-    _,identity,_=world.person();preview,choices=review(world,identity)
-    world.provider.users.delete.side_effect=TimeoutError()
-    confirm(world,identity,preview,choices)
+def test_retry_worker_never_calls_provider_for_a_subject_outside_the_test_allowlist(
+    world, monkeypatch
+):
+    _, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    world.provider.users.delete.side_effect = TimeoutError()
+    confirm(world, identity, preview, choices)
     world.provider.users.delete.reset_mock()
-    monkeypatch.setenv('ACCOUNT_DELETION_TEST_SUBJECTS','different-disposable-subject')
-    monkeypatch.setenv('CLERK_SECRET_KEY','sk_test_not_a_real_key')
-    monkeypatch.setenv('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial')
-    deletion.process_job(preview['request_id'],engine=world.engine)
+    monkeypatch.setenv("ACCOUNT_DELETION_TEST_SUBJECTS", "different-disposable-subject")
+    monkeypatch.setenv("CLERK_SECRET_KEY", "sk_test_not_a_real_key")
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial",
+    )
+    deletion.process_job(preview["request_id"], engine=world.engine)
     world.provider.users.delete.assert_not_called()
     with world.engine.connect() as c:
-        row=c.execute(text('SELECT state,last_error FROM account_deletions WHERE id=:id'),{'id':preview['request_id']}).mappings().one()
-        assert row['state']=='pending' and row['last_error']=='provider_rejected'
+        row = (
+            c.execute(
+                text("SELECT state,last_error FROM account_deletions WHERE id=:id"),
+                {"id": preview["request_id"]},
+            )
+            .mappings()
+            .one()
+        )
+        assert row["state"] == "pending" and row["last_error"] == "provider_rejected"
 
 
 def test_household_purge_covers_all_restrictive_household_foreign_keys(world):
     with world.engine.connect() as c:
-        references = set(c.execute(text("""
+        references = set(
+            c.execute(
+                text("""
             SELECT conrelid::regclass::text FROM pg_constraint
             WHERE contype='f' AND confrelid='households'::regclass
                 AND confdeltype IN ('a','r')
-        """)).scalars())
-    assert references <= set(deletion.HOME_TABLES), references - set(deletion.HOME_TABLES)
+        """)
+            ).scalars()
+        )
+    assert references <= set(deletion.HOME_TABLES), references - set(
+        deletion.HOME_TABLES
+    )
 
 
 def test_restore_completed_receipt_advances_pending_and_does_not_regress(world):
@@ -1006,13 +1058,26 @@ def test_restore_completed_receipt_advances_pending_and_does_not_regress(world):
     deletion.process_job(preview["request_id"], engine=world.engine)
     latest = ops.export_ledger(world.engine)
     with world.engine.begin() as c:
-        c.execute(text("UPDATE account_deletions SET state='pending',provider_subject=:subject,completed_at=NULL WHERE id=:id"),
-                  {"id": preview["request_id"], "subject": identity.subject})
+        c.execute(
+            text(
+                "UPDATE account_deletions SET state='pending',provider_subject=:subject,completed_at=NULL WHERE id=:id"
+            ),
+            {"id": preview["request_id"], "subject": identity.subject},
+        )
     assert ops.replay_ledger(world.engine, latest)["reapplied"] == 0
     assert ops.replay_ledger(world.engine, old)["reapplied"] == 0
     with world.engine.connect() as c:
-        row = c.execute(text("SELECT state,provider_subject,completed_at FROM account_deletions WHERE id=:id"), {"id": preview["request_id"]}).one()
-        assert row.state == "completed" and row.provider_subject is None and row.completed_at is not None
+        row = c.execute(
+            text(
+                "SELECT state,provider_subject,completed_at FROM account_deletions WHERE id=:id"
+            ),
+            {"id": preview["request_id"]},
+        ).one()
+        assert (
+            row.state == "completed"
+            and row.provider_subject is None
+            and row.completed_at is not None
+        )
     world.provider.users.delete.reset_mock()
     assert ops.replay_ledger(world.engine, latest)["reapplied"] == 0
     world.provider.users.delete.assert_not_called()
@@ -1024,6 +1089,139 @@ def test_restore_refuses_conflicting_receipt_decisions(world):
     confirm(world, identity, preview, choices)
     ledger = ops.export_ledger(world.engine)
     with world.engine.begin() as c:
-        c.execute(text("UPDATE account_deletions SET status_digest=:digest WHERE id=:id"), {"id": preview["request_id"], "digest": str(uuid4())})
+        c.execute(
+            text("UPDATE account_deletions SET status_digest=:digest WHERE id=:id"),
+            {"id": preview["request_id"], "digest": str(uuid4())},
+        )
     with pytest.raises(ValueError, match="conflicts"):
         ops.replay_ledger(world.engine, ledger)
+
+
+def test_recovery_outage_prevents_erasure_and_provider_cleanup(world):
+    actor, identity, _ = world.person()
+    home, _, _ = world.household(actor)
+    preview, choices = review(world, identity)
+    world.authority.store.fail_stage = "prepared"
+    with pytest.raises(HTTPException) as blocked:
+        confirm(world, identity, preview, choices)
+    assert blocked.value.detail["code"] == "ACCOUNT_DELETION_RECOVERY_UNAVAILABLE"
+    with world.engine.connect() as c:
+        assert c.execute(
+            text("SELECT 1 FROM users WHERE id=:id"), {"id": actor}
+        ).scalar_one()
+        assert c.execute(
+            text("SELECT 1 FROM households WHERE id=:id"), {"id": home}
+        ).scalar_one()
+        assert not c.execute(
+            text("SELECT 1 FROM account_deletions WHERE id=:id"),
+            {"id": preview["request_id"]},
+        ).scalar_one_or_none()
+    assert world.provider.users.delete.call_count == 0
+
+
+def test_lost_prepare_ack_keeps_account_then_reconciles_the_same_request(world):
+    actor, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    world.authority.store.lose_ack_stage = "prepared"
+    with pytest.raises(HTTPException):
+        confirm(world, identity, preview, choices)
+    from meal_planner_api.recovery.artifacts import RecoveryError
+
+    with pytest.raises(RecoveryError):
+        world.authority.fence()
+    with world.engine.connect() as c:
+        assert c.execute(
+            text("SELECT 1 FROM users WHERE id=:id"), {"id": actor}
+        ).scalar_one()
+    world.authority.store.lose_ack_stage = None
+    assert confirm(world, identity, preview, choices)["state"] == "completed"
+    assert world.provider.users.delete.call_count == 1
+    assert len(world.authority.store.records) == 1
+
+
+@pytest.mark.parametrize("stage", ["accepted", "completed"])
+def test_post_commit_storage_failure_is_pending_and_retried(world, stage):
+    actor, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    world.authority.store.fail_stage = stage
+    result = confirm(world, identity, preview, choices)
+    assert result["state"] == "pending" and result["completed_at"] is None
+    with world.engine.connect() as c:
+        assert not c.execute(
+            text("SELECT 1 FROM users WHERE id=:id"), {"id": actor}
+        ).scalar_one_or_none()
+    assert world.provider.users.delete.call_count == (0 if stage == "accepted" else 1)
+    world.authority.store.fail_stage = None
+    with world.engine.begin() as c:
+        c.execute(
+            text("""UPDATE account_deletion_publications
+        SET next_attempt_at=CURRENT_TIMESTAMP WHERE deletion_id=:id"""),
+            {"id": preview["request_id"]},
+        )
+    assert deletion.run_pending(world.engine)["attempted"] == 1
+    assert (
+        deletion.status(preview["status_receipt"], engine=world.engine)["state"]
+        == "completed"
+    )
+    assert world.provider.users.delete.call_count == 1
+
+
+def test_storage_unconfigured_has_no_permissive_local_fallback(world, monkeypatch):
+    actor, identity, _ = world.person()
+    preview, choices = review(world, identity)
+
+    def unavailable(engine=None):
+        raise RuntimeError("synthetic missing configuration")
+
+    monkeypatch.setattr(history, "backend", unavailable)
+    with pytest.raises(HTTPException) as blocked:
+        confirm(world, identity, preview, choices)
+    assert blocked.value.status_code == 503
+    with world.engine.connect() as c:
+        assert c.execute(
+            text("SELECT 1 FROM users WHERE id=:id"), {"id": actor}
+        ).scalar_one()
+    assert world.provider.users.delete.call_count == 0
+
+
+def test_erasure_rollback_keeps_cloud_operation_open_for_review(world, monkeypatch):
+    actor, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    from meal_planner_api.recovery.artifacts import RecoveryError
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("synthetic SQL rollback")
+
+    monkeypatch.setattr(deletion, "_erase_app_data", fail)
+    with pytest.raises(RuntimeError):
+        confirm(world, identity, preview, choices)
+    with world.engine.connect() as c:
+        assert c.execute(
+            text("SELECT 1 FROM users WHERE id=:id"), {"id": actor}
+        ).scalar_one()
+    with pytest.raises(RecoveryError):
+        world.authority.fence()
+    assert world.provider.users.delete.call_count == 0
+
+
+def test_missing_publication_migration_returns_unavailable_not_false_completion(world):
+    _, identity, _ = world.person()
+    preview, choices = review(world, identity)
+    confirm(world, identity, preview, choices)
+    with world.engine.connect() as c:
+        transaction = c.begin()
+        try:
+            c.execute(text("DROP TABLE account_deletion_publications"))
+            with pytest.raises(HTTPException) as unavailable:
+                history.public_state(
+                    c,
+                    {
+                        "id": preview["request_id"],
+                        "state": "completed",
+                        "created_at": None,
+                        "completed_at": None,
+                    },
+                )
+            assert unavailable.value.status_code == 503
+        finally:
+            transaction.rollback()

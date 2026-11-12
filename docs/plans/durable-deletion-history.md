@@ -1,9 +1,12 @@
 # Durable off-Mac deletion history
 
-Status: proposed November 12, 2026. Branch codex/deletion-history-plan, from clean
+Status: approved by Felipe November 12, 2026 ("approved"). Planning branch
+codex/deletion-history-plan, from clean
 retention evidence commit c22b1c0. Felipe confirms that recovery storage must be
 reachable before deletion begins; outages should produce a retry message.
-Implementation, new dependencies and cloud setup still await plan approval.
+Implementation branch codex/durable-deletion-history, from approved plan 0bf0f16.
+This approval covers source/dependencies/disposable tests. Concrete provider setup
+and family rollout retain the separate review gates below.
 
 ## Goal and current boundary
 

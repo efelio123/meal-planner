@@ -90,6 +90,8 @@ def validate_journal(
             raise RecoveryError(
                 "Journal does not match the independently pinned checkpoint."
             )
+    if p.get("authority") != c.get("authority"):
+        raise RecoveryError("Journal authority evidence differs from its checkpoint.")
     if p.get("format") != 1 or p.get("scope") != scope or backup.get("scope") != scope:
         raise RecoveryError(
             "Journal source or deployment scope differs from the backup."
@@ -206,7 +208,7 @@ def restore_check(
             }
         )
     if (
-        not result.get("ready_for_operator_review")
+        not result.get("offline_replay_verified")
         or result.get("activated") is not False
     ):
         raise RecoveryError("Recovery worker did not complete its verification.")

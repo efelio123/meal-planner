@@ -33,7 +33,7 @@ export function AccountDeletedScreen() {
   };
   return <Screen layout="standalone" contentAlignment="center"><View style={styles.content}>
     <ThemedText type="title">{status?.state === 'completed' ? 'Account deleted' : 'Account deletion'}</ThemedText>
-    <ThemedText>{status?.state === 'completed' ? 'Your Meal Planner account and sign-in have been deleted.' : 'Your app access has been removed. If deletion is still processing, it will continue safely on the server.'}</ThemedText>
+    <ThemedText>{status?.state === 'completed' ? 'Your Meal Planner account and sign-in have been deleted.' : 'Your app access has been removed. We’re finishing account deletion. You can return here to check its status.'}</ThemedText>
     {status?.state === 'pending' ? <ActivityIndicator accessibilityLabel="Deletion in progress" color={theme.activity} /> : null}
     <ThemedText themeColor="textSecondary">Previously exported calendar events remain in Calendar. Other offline devices clear cached data when they reconnect.</ThemedText>
     {error ? <ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText> : null}
