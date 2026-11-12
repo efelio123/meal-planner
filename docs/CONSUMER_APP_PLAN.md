@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 11, 2026
+Last updated: November 12, 2026
 
 ## Purpose of this document
 
@@ -121,6 +121,16 @@ Concrete legacy/cloud expiry and recurring activation require review. Durable
 deletion-history publication and its loss-window decision follow separately before
 enabling account deletion on the family deployment. Retention is not yet enforced
 end to end.
+
+November 12 proposed next slice: docs/plans/durable-deletion-history.md recommends
+a separate no-billing Spark/Firestore authority for encrypted deletion records and
+transactional completeness checkpoints, while full snapshots remain in Drive.
+Felipe confirms recovery storage must acknowledge preparation before erasure;
+outages should show a retry message. Open/interrupted operations must block
+recovery rather than silently accepting an older export. The provider design,
+new client/binary dependencies and implementation await plan approval; provider
+resources/IAM and family rollout remain separately reviewed gates. No service,
+credential, migration or data change was made during planning.
 
 ## Current consumer-app progress (November 5, 2026)
 
