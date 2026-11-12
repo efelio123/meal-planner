@@ -103,6 +103,13 @@ and its acceptable loss window remain separate gates. The API's unbounded Docker
 logs remain a separate service-rollout task. Account deletion is still not enabled
 on the family deployment; no 30-day maximum-retention or zero-loss claim is made.
 
+
+Next proposed slice: `docs/plans/backup-retention-controls.md` prepares signed
+backup-copy tracking, guarded local expiry controls and a scoped local/cloud
+preview. It awaits approval; real expiry and recurring activation require the
+concrete candidate/rollout review. Deletion-history publication follows separately
+before enabling account deletion on the family deployment.
+
 ## Current consumer-app progress (November 5, 2026)
 
 Account deletion is implemented locally on `codex/account-deletion`, after
