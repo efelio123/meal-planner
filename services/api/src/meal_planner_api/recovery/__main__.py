@@ -1,10 +1,10 @@
-"""Explicit local operations. No deletion, scheduling, upload or activation mode."""
+"""Explicit recovery operations. Local expiry requires a signed report and approval."""
 
 import argparse
 import json
 import sys
 
-from .artifacts import RecoveryError, inventory, read_json
+from .artifacts import RecoveryError, file_hash, inventory, read_json
 from .journal import publish_journal, restore_check, snapshot_check
 from .postgres import Docker, Source, backup
 
@@ -36,9 +36,41 @@ def main():
     ]:
         p.add_argument("--" + name, required=True)
     p.add_argument("--max-age-seconds", type=int, default=3600)
+    p = commands.add_parser("retention-preview")
+    p.add_argument("--config", required=True)
+    p = commands.add_parser("retention-apply")
+    p.add_argument("--config", required=True)
+    p.add_argument("--report", required=True)
+    p.add_argument("--approved-sha256", required=True)
+    p.add_argument("--execute-local-expiry", action="store_true")
     args = parser.parse_args()
     try:
-        if args.command == "inventory":
+        if args.command in {"retention-preview", "retention-apply"}:
+            from .retention import apply_local, operator_key, write_preview
+
+            config = read_json(args.config)
+            with operator_key(config):
+                if args.command == "retention-preview":
+                    path, report = write_preview(config)
+                    result = {
+                        "dry_run": True,
+                        "report": str(path),
+                        "report_sha256": file_hash(path),
+                        "local_candidates": len(report["candidates"]),
+                        "retained": len(report["retained"]),
+                        "review_required": len(report["unmanaged"])
+                        + len(report["issues"]),
+                        "blockers": report["blockers"],
+                        "end_to_end_retention_enforced": False,
+                    }
+                else:
+                    result = apply_local(
+                        config,
+                        args.report,
+                        approved_sha256=args.approved_sha256,
+                        execute=args.execute_local_expiry,
+                    )
+        elif args.command == "inventory":
             result = inventory(args.root, scope=args.scope)
         elif args.command in {"backup", "export-journal"}:
             source = Source(**read_json(args.source_config))

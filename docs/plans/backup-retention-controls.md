@@ -1,9 +1,10 @@
 # Backup retention controls and expiry review
 
-Status: proposed November 11, 2026. Planning branch:
+Status: approved by Felipe on November 11, 2026 ("approved"). Planning branch:
 `codex/backup-retention-plan`, from clean rollout commit `e763717`.
-This is the next slice after `mac-backup-rollout.md`; approval is required before
-implementation. No live cleanup or schedule change is authorized by this document.
+Implementation branch: `codex/backup-retention-controls`, from approved plan
+commit `bf29258`. This is the next slice after `mac-backup-rollout.md`.
+No live cleanup or schedule change is authorized by this approval.
 
 ## Goal
 

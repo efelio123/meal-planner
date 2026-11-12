@@ -2,7 +2,9 @@
 
 Run from `services/api` using the locked project environment:
 `uv run --frozen python -m meal_planner_api.recovery --help`.
-There is no delete, upload, schedule, service-start or restore-activation command.
+There is no upload, schedule, service-start or restore-activation command.
+The separate retention-apply command requires an explicitly approved signed
+report and execute flag; it has not been activated on family data. See RETENTION.md.
 These tools are not installed on the family Mac by committing this directory.
 
 ## Prerequisites and private inputs
@@ -174,10 +176,12 @@ seed fictional people, take a real old-schema dump, erase synthetic accounts,
 export independent journals and destroy the original source before recovery.
 Nothing reads family data or credentials.
 
-Family rollout still needs a fresh protected backup/rehearsal, approved schedule,
-finite effective log retention, reviewed old-copy expiry list and verified
-independent key/off-Mac recovery. See the approved plan and QA record. No new
-scheduled job or cloud transfer is enabled by running tests.
+The November 11 Mac rollout completed signed daily backup/restore checks, an
+initial verified encrypted cloud recovery and protected Mac/Windows keys. See
+docs/qa/mac-backup-rollout.md from the repository root. Finite effective log
+retention, reviewed old-copy expiry and durable off-host deletion history remain
+separate gates. The new retention implementation adds tested controls and preview,
+not live expiry. No scheduled job or cloud transfer is enabled by running tests.
 
 Official documentation checked against PostgreSQL17 and Python3.13:
 - https://www.postgresql.org/docs/17/app-pgdump.html

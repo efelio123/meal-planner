@@ -26,6 +26,7 @@ from .artifacts import (
     utc_now,
     verify_backup,
 )
+from .catalogue import record_copy
 from .journal import snapshot_check
 from .postgres import Docker, Source, backup, identity, source_session
 
@@ -318,11 +319,16 @@ def run_daily(config_path, *, force=False, now=None, docker=None):
                 "local_verified": True,
                 "deletion_replay_verified": False,
             }
+            catalogue_root = config.get("catalogue_root", str(root / "catalogue"))
+            stage = "catalogue_verified_copy"
+            record_copy(catalogue_root, snapshot, result, now=now)
             stage = "encrypt_and_queue"
             with tempfile.TemporaryDirectory(prefix=".encrypt-", dir=root) as temporary:
                 encrypted = encrypt_snapshot(snapshot, config, temporary)
                 cipher_hash = file_hash(encrypted)
                 queued = queue_ciphertext(encrypted, config["queue_root"])
+            stage = "catalogue_queued_copy"
+            record_copy(catalogue_root, snapshot, result, ciphertext=queued, now=now)
             last_good.update(ciphertext=str(queued), ciphertext_sha256=cipher_hash)
             state = {
                 "healthy": True,

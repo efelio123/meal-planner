@@ -11,6 +11,9 @@ Configuration (all paths are private deployment inputs, not repo files):
 - key_file, state_root, snapshots_root, queue_root, code_root.
 - age_executable, age_sha256 (the extracted executable), identity_file, recipient.
 - postgres_image and runner_image, resolved from cached reviewed images.
+- Optional catalogue_root (default state_root/catalogue): immutable signed
+  verified/queued-copy provenance; see RETENTION.md. This implementation is not
+  active merely because the source changes; the family job uses a pinned release.
 
 Use a clean code release, source/head/system-ID pinning and owner-only key/state
 permissions. Only the generated native X25519 identity/recipient format is used;

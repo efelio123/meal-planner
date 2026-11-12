@@ -12,6 +12,7 @@ import pytest
 
 from meal_planner_api.recovery import artifacts as a
 from meal_planner_api.recovery import daily as d
+from meal_planner_api.recovery.catalogue import read_copies
 
 
 @pytest.fixture
@@ -102,7 +103,11 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(
         d,
         "snapshot_check",
-        lambda *args, **kwargs: {"snapshot_verified": True, "activated": False},
+        lambda *args, **kwargs: {
+            "snapshot_verified": True,
+            "activated": False,
+            "disposable_target_removed": True,
+        },
     )
     return root, path, cfg, now, count
 
@@ -117,6 +122,13 @@ def test_native_encryption_and_verified_cloud_states(setup):
         and not state["last_good"]["deletion_replay_verified"]
     )
     good = state["last_good"]
+    rows, _ = read_copies(
+        Path(cfg["state_root"]) / "catalogue",
+        scope=cfg["source"]["scope"],
+        source=a.verify_backup(good["snapshot"])["source"],
+    )
+    assert len(rows) == 2
+    assert any(row["ciphertext"] for row in rows)
     assert len(list(Path(cfg["queue_root"]).iterdir())) == 1
     assert Path(good["ciphertext"]).suffix == ".age"
     assert (
@@ -227,6 +239,12 @@ def test_queue_budget_preserves_new_local_backup(setup):
     status = a.read_json(Path(cfg["state_root"]) / "status.json")
     assert not status["healthy"] and status["last_good"]["local_verified"]
     assert full.stat().st_size == d.LIMIT
+    rows, _ = read_copies(
+        Path(cfg["state_root"]) / "catalogue",
+        scope=cfg["source"]["scope"],
+        source=a.verify_backup(status["last_good"]["snapshot"])["source"],
+    )
+    assert len(rows) == 1 and rows[0]["ciphertext"] is None
 
 
 @pytest.mark.parametrize(

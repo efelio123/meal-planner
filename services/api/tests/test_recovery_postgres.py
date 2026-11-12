@@ -334,6 +334,7 @@ def test_wrong_source_identity_cannot_publish_a_backup(world):
 
 
 def test_pre_deletion_snapshot_check_and_required_journal_gate(world):
+    from meal_planner_api.recovery.catalogue import read_copies, record_copy
     from meal_planner_api.recovery.journal import snapshot_check
 
     w = world
@@ -350,6 +351,12 @@ def test_pre_deletion_snapshot_check_and_required_journal_gate(world):
         and not result["deletion_replay_verified"]
         and not result["activated"]
     )
+    catalogue = w["root"] / "verified-copies"
+    record_copy(catalogue, snap, result)
+    records, _ = read_copies(
+        catalogue, scope=w["config"].scope, source=a.verify_backup(snap)["source"]
+    )
+    assert len(records) == 1 and records[0]["local_verified"]
     with pytest.raises(a.RecoveryError, match="scope"):
         snapshot_check(w["docker"], snap, **{**kwargs, "scope": "another-deployment"})
     config, _ = export_after_deletion(w, kinds=["sole"])
