@@ -17,10 +17,12 @@ public hosting design; their current implementation is not a prerequisite for
 ordinary family use or the next product review. This does not waive public-release
 privacy/account-deletion requirements or claim public-launch readiness.
 
-Return to product/release closeout. Pick the final app name early, ahead of final
-public website copy, support identity and store/release materials. Meal Planner
-remains a placeholder until Felipe approves a name; shortlist and check candidates
-before any rename. Then finish remaining device acceptance, the exact release
+Naming decision, November 13: Felipe chooses to keep Meal Planner for now after
+reviewing alternatives and the tradeoffs of a descriptive name. Naming is no
+longer an immediate release task or blocker. Keep the existing app/site/theme
+name; revisit branding later if desired, with fresh availability checks before
+any rename. This is not a claim of exclusive trademark rights or store-title
+reservation. Return to product/release closeout: remaining device acceptance, the exact release
 candidate, and the public website's missing privacy/support information. See
 `docs/qa/v1-closeout-checkpoint.md` for the current scoped next steps. The detailed
 dated entries below retain historical results and do not override this priority.
