@@ -1,6 +1,26 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 12, 2026
+Last updated: November 13, 2026
+
+## Current priority and scope — November 13, 2026
+
+Felipe confirms the Mac database is a private family trial, not a public consumer
+deployment. Pause the proposed Firestore provider pilot and further production
+recovery/retention rollout work. Keep the implemented code, validation evidence,
+working daily encrypted backups and tested off-Mac recovery. Do not create cloud
+resources/credentials, migrate the family database, enable account deletion there
+or delete old backups as part of this scope change.
+
+The private trial can continue on its accepted setup. Production deletion-history,
+retention and operational requirements must be revisited against the eventual
+public hosting design; their current implementation is not a prerequisite for
+ordinary family use or the next product review. This does not waive public-release
+privacy/account-deletion requirements or claim public-launch readiness.
+
+Return to product/release closeout: remaining device acceptance, the exact release
+candidate, and the public website's missing privacy/support information. See
+`docs/qa/v1-closeout-checkpoint.md` for the current scoped next steps. The detailed
+dated entries below retain historical results and do not override this priority.
 
 ## Purpose of this document
 
@@ -135,8 +155,8 @@ records; its authenticated journal restores/replays in another isolated Mac DB.
 See `docs/qa/durable-deletion-history.md` for exact historical/final boundaries.
 
 No real Firestore resource or credential has been created/tested. The concrete
-proposal in `docs/plans/deletion-history-provider-pilot.md` awaits its separate
-resource/IAM approval. Family API/schema/jobs remain unchanged at widget_devices.
+proposal in `docs/plans/deletion-history-provider-pilot.md` is deferred by Felipe
+on November 13. Family API/schema/jobs remain unchanged at widget_devices.
 Provider acceptance, historical receipt bootstrap, journal-aware daily backup
 verification, retention/log enforcement and offline key custody remain gates
 before a separately reviewed family rollout. No zero-loss/public-ready claim.

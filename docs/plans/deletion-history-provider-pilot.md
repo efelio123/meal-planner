@@ -1,6 +1,10 @@
 # Firestore deletion-history pilot
 
-Status: proposed November 12, 2026. This is gate B of the approved
+Status: deferred by Felipe November 13, 2026. The private Mac family trial does
+not need this provider setup. Preserve the proposal for review against the final
+public hosting design; no cloud project, credentials or pilot is authorized.
+
+Originally proposed November 12, 2026. This is gate B of the approved
 [durable deletion-history plan](durable-deletion-history.md). Source and disposable tests are complete;
 no Firebase project or service credential has been created.
 

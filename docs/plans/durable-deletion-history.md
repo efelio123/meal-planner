@@ -1,5 +1,11 @@
 # Durable off-Mac deletion history
 
+November 13 scope update: source/test work is complete, but Felipe defers real
+provider setup and further family production-hardening rollout. The Mac is a
+private family trial. Retain the code/evidence and existing working backups;
+reassess operational design when public hosting is selected. Do not treat the
+remaining gates below as prerequisites for continued family testing.
+
 Status: approved by Felipe November 12, 2026 ("approved"). Planning branch
 codex/deletion-history-plan, from clean
 retention evidence commit c22b1c0. Felipe confirms that recovery storage must be
