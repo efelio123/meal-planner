@@ -27,6 +27,12 @@ candidate, and the public website's missing privacy/support information. See
 `docs/qa/v1-closeout-checkpoint.md` for the current scoped next steps. The detailed
 dated entries below retain historical results and do not override this priority.
 
+Website follow-up: `docs/plans/website-privacy-support.md` is proposed for review
+on `codex/privacy-support-plan`. It adds two static pages in the existing design,
+footer links, factual data-practice copy and email-based help. Contact/operator
+identity remain to confirm. No implementation, hosting/publication, family
+service change or deferred cloud setup is approved by writing this plan.
+
 ## Purpose of this document
 
 This document is the durable context and working roadmap for turning the meal-planning portion of Felipe's home-server dashboard into a consumer iOS and Android application.

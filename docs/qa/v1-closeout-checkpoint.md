@@ -38,6 +38,8 @@ to. It is removed from the immediate to-do list.
    unsupported retention promises or imply that account deletion is already
    available on the family deployment. A feature plan and approval precede site
    implementation; public hosting/publication remain separate decisions.
+   Proposed plan: `../plans/website-privacy-support.md` (November 13); awaiting
+   Felipe's review, with public contact/operator identity still open.
 2. Finish the remaining focused native checks when devices are available:
    Android widget sizes, list/Plan content, checkoff and Pending/reconnect;
    Android calendar only if it is included in the intended Android release.
