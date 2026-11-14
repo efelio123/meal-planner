@@ -29,8 +29,11 @@ dated entries below retain historical results and do not override this priority.
 
 Website follow-up: `docs/plans/website-privacy-support.md` is proposed for review
 on `codex/privacy-support-plan`. It adds two static pages in the existing design,
-footer links, factual data-practice copy and email-based help. Contact/operator
-identity remain to confirm. No implementation, hosting/publication, family
+footer links and factual data-practice copy. Felipe requests a support form that
+sends to a privately configured receiving email, with no email displayed or
+embedded publicly. Formspree Free is proposed, including its 50/month notification
+limit and provider storage disclosures. Private recipient/operator identity and
+provider setup remain to confirm. No implementation, hosting/publication, family
 service change or deferred cloud setup is approved by writing this plan.
 
 ## Purpose of this document

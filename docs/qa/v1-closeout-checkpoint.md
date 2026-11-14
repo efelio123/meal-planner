@@ -33,13 +33,14 @@ Naming is settled for now: keep Meal Planner and revisit only if Felipe wants
 to. It is removed from the immediate to-do list.
 
 1. Prepare a small website Privacy/Support slice for review. Reuse the accepted
-   visual design, map actual data use before writing privacy copy, choose a real
-   support contact, and describe current behavior accurately. Do not publish
+   visual design, map actual data use before writing privacy copy, and add a
+   support form with a private receiving email (no publicly displayed address),
+   as requested by Felipe. Describe current behavior accurately. Do not publish
    unsupported retention promises or imply that account deletion is already
    available on the family deployment. A feature plan and approval precede site
    implementation; public hosting/publication remain separate decisions.
    Proposed plan: `../plans/website-privacy-support.md` (November 13); awaiting
-   Felipe's review, with public contact/operator identity still open.
+   Felipe's review, with private recipient/operator identity still open.
 2. Finish the remaining focused native checks when devices are available:
    Android widget sizes, list/Plan content, checkoff and Pending/reconnect;
    Android calendar only if it is included in the intended Android release.
