@@ -27,14 +27,18 @@ candidate, and the public website's missing privacy/support information. See
 `docs/qa/v1-closeout-checkpoint.md` for the current scoped next steps. The detailed
 dated entries below retain historical results and do not override this priority.
 
-Website follow-up: `docs/plans/website-privacy-support.md` is proposed for review
-on `codex/privacy-support-plan`. It adds two static pages in the existing design,
-footer links and factual data-practice copy. Felipe requests a support form that
-sends to a privately configured receiving email, with no email displayed or
-embedded publicly. Formspree Free is proposed, including its 50/month notification
-limit and provider storage disclosures. Private recipient/operator identity and
-provider setup remain to confirm. No implementation, hosting/publication, family
-service change or deferred cloud setup is approved by writing this plan.
+Website follow-up: Felipe approves `docs/plans/website-privacy-support.md` and
+direct implementation on `codex/website-privacy-support`. Privacy and Support
+routes, footer links, private-testing data-practice copy and the hidden-recipient
+contact form are implemented. The receiving email remains solely in the provider's
+private settings; source expects only a public Formspree form ID and matching
+public reCAPTCHA v2 key. Default preview cannot send and loads no external spam
+script. Formspree Free's quota/storage limitations are documented; no paid setup.
+Public operator name is Felipe Herrera. All 44 website tests and the production
+build pass; desktop/narrow browser layouts and mocked form states are checked.
+See `docs/qa/website-privacy-support.md`. Actual provider/CAPTCHA/inbox acceptance,
+private recipient setup, enlarged-text/device checks and hosting/publication
+remain separate. No family API, database, phone or cloud recovery changes.
 
 ## Purpose of this document
 

@@ -7,13 +7,19 @@ import { build, root, output } from '../scripts/build.js';
 
 test('build generates all real routes, self-hosted assets and isolation policy', async () => {
   await build();
-  for (const page of ['', 'features', 'demo', 'story', 'faq']) {
+  const externalLinks = new Set(['https://clerk.com/legal/privacy', 'https://formspree.io/legal/privacy-policy/', 'https://policies.google.com/privacy', 'https://policies.google.com/terms']);
+  for (const page of ['', 'features', 'demo', 'story', 'faq', 'privacy', 'support']) {
     const html = await readFile(path.join(output, page, 'index.html'), 'utf8');
     assert.match(html, /<!doctype html>/u);
     assert.equal((html.match(/<h1\b/gu) || []).length, 1, page);
     assert.match(html, /connect-src 'none'/u);
-    assert.ok(!/window\.openai|data-lucide|\{\{|EXPO_PUBLIC|clerk\.|workers\.dev|tailscale|fetch\(/iu.test(html), page);
-    assert.ok(!/https?:\/\//u.test(html), 'No external runtime URLs');
+    const runtimeHtml = [...externalLinks].reduce((text, link) => text.replaceAll(link, ''), html);
+    assert.ok(!/window\.openai|data-lucide|\{\{|EXPO_PUBLIC|clerk\.|workers\.dev|tailscale|fetch\(/iu.test(runtimeHtml), page);
+    for (const [, attribute, url] of html.matchAll(/(href|src)="(https?:\/\/[^"]+)"/gu)) {
+      assert.ok(['privacy', 'support'].includes(page) && attribute === 'href' && externalLinks.has(url), `Unreviewed external asset/link: ${url}`);
+    }
+    assert.ok(!/<script[^>]+src="https?:/u.test(html), 'No external runtime script in the unconfigured build');
+    assert.ok(!/mailto:/iu.test(html), 'The receiving email is never published');
     for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"#]*)(?:#[^"]*)?"/gu)) {
       const target = path.join(output, href);
       assert.ok(await stat(target), `${page}: ${href}`);
@@ -78,7 +84,7 @@ test('build generates all real routes, self-hosted assets and isolation policy',
   async function walk(dir) { for (const f of await readdir(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); if (f.isDirectory()) await walk(p); else files.push(p); } }
   await walk(output);
   assert.ok(files.every(f => !/\.env|\.sql|\.sqlite|\.dump|\.pem|\.key|node_modules/iu.test(f)));
-  for (const file of files.filter(f => f.endsWith('.js') && !f.includes(`${path.sep}account${path.sep}`))) {
+  for (const file of files.filter(f => f.endsWith('.js') && !f.includes(`${path.sep}account${path.sep}`) && !f.includes(`${path.sep}support${path.sep}`))) {
     const source = await readFile(file, 'utf8');
     assert.ok(!/fetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|window\.openai|EXPO_PUBLIC|@clerk|\/v1\//u.test(source), `Runtime isolation: ${file}`);
     execFileSync(process.execPath, ['--check', file]);

@@ -3,7 +3,9 @@ import path from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { build, output } from './build.js';
 import { accountConfig, accountPolicy, offlinePolicy } from './account-config.js';
+import { supportConfig, supportPolicy } from './support-config.js';
 const config = accountConfig();
+const support = supportConfig();
 
 await build();
 const port = Number(process.env.PORT || 4173);
@@ -16,7 +18,9 @@ const server = http.createServer(async (req, res) => {
   if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405); res.end(); return; }
   try {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    res.setHeader('Content-Security-Policy', (pathname === '/delete-account/' ? accountPolicy(config) : offlinePolicy) + "; frame-ancestors 'none'");
+    const policy = ['/delete-account/', '/delete-account/index.html'].includes(pathname) ? accountPolicy(config)
+      : ['/support/', '/support/index.html'].includes(pathname) ? supportPolicy(support) : offlinePolicy;
+    res.setHeader('Content-Security-Policy', policy + "; frame-ancestors 'none'");
     res.setHeader('X-Frame-Options', 'DENY');
     if (pathname.includes('\\') || pathname.includes('\0') || pathname.split('/').some(p => p.startsWith('.'))) throw new Error('Invalid path');
     let file = path.resolve(output, `.${pathname}`);

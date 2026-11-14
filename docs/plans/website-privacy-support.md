@@ -1,9 +1,22 @@
 # Website Privacy and Support pages
 
-Status: proposed November 13, 2026; awaiting Felipe's approval.
+Status: approved by Felipe November 13, 2026 ("Okay that all sounds good. Implement it").
 Revised at Felipe's request: use a support form; never display the receiving email.
 Planning branch: `codex/privacy-support-plan`, from clean `148e298`.
-Planning only: no website, mobile, API, configuration or live-service changes.
+Implementation branch: `codex/website-privacy-support`, from the approved plan
+revision `07c1d74`. Public operator name uses the proposed Felipe Herrera;
+recipient configuration remains private and pending. No live-service setup.
+
+Source implementation is complete: 44 website tests and production build pass;
+desktop/narrow browser and fictional form behavior checked. See
+`../qa/website-privacy-support.md` for results and unrun boundaries. Real Formspree/
+reCAPTCHA configuration, actual email delivery and publication remain pending.
+
+Implementation choice within the approved spam-control scope: custom reCAPTCHA
+v2, documented on all Formspree plans, permits inline submission feedback without
+turning off CAPTCHA. Build configuration needs the public form ID and public v2
+site key together; the matching secret stays with Formspree. Default previews
+disable sending and load no Google script. No new package or paid resource.
 
 ## Goal
 
@@ -175,8 +188,8 @@ store readiness or legal compliance solely because the pages render and tests pa
 
 - Private receiving email and Formspree account/form ownership; enter the address
   only in the provider's private settings. No public email or mailto fallback.
-- Public operator name: Felipe Herrera or another confirmed identity. Do not
-  invent a company or publish a home address.
+- Public operator name: Felipe Herrera, using the proposed name under approval.
+  Do not invent a company or publish a home address.
 - Final host/logging practices and any retention commitments for the public
   deployment are future launch decisions. Keep them explicit in draft notes;
   they do not prevent building/reviewing the pages locally.

@@ -24,7 +24,7 @@ than treating every proposed production component as a family-testing requiremen
 | iPhone calendar/widgets | Apple integration and widget behavior accepted at their recorded scopes. Overnight widget date rollover and other individually unreported checks remain distinct. |
 | Android | Corrected signed app installed on Dad's Samsung; Felipe subsequently reports it looks good so far. The earlier deferred sign-in record must not be treated as proof that the app remains at sign-in. Widget placement/checkoffs/offline behavior and Android Calendar have no reported physical acceptance. Resume only when Felipe requests it with the phone available. |
 | Account deletion | Implemented and tested with isolated disposable accounts, including native iPhone widget sign-out presentation. Not enabled on the family Mac; do not mix the deletion-history branch into a routine family phone renewal. |
-| Website | Home, Features, Demo, Story, FAQ and account-deletion page source exist in apps/web. The demo stays fictional and separate from app data. No Privacy or Support page source is present in the inspected site tree. This is a source finding, not a live-site audit. |
+| Website | Privacy and Support join the existing product/demo/account pages under the approved plan. The hidden-recipient form is disabled until public Formspree/CAPTCHA identifiers are configured. All 44 website tests/build and desktop/narrow mock-form review pass; real provider delivery and publication remain pending. See website-privacy-support.md in this QA directory. |
 | Backups | Automated encrypted family backups and one downloaded-cloud-copy recovery are verified. Additional production-hardening proposals are deferred, not newly failed family-use gates. |
 
 ## Recommended order
@@ -32,15 +32,11 @@ than treating every proposed production component as a family-testing requiremen
 Naming is settled for now: keep Meal Planner and revisit only if Felipe wants
 to. It is removed from the immediate to-do list.
 
-1. Prepare a small website Privacy/Support slice for review. Reuse the accepted
-   visual design, map actual data use before writing privacy copy, and add a
-   support form with a private receiving email (no publicly displayed address),
-   as requested by Felipe. Describe current behavior accurately. Do not publish
-   unsupported retention promises or imply that account deletion is already
-   available on the family deployment. A feature plan and approval precede site
-   implementation; public hosting/publication remain separate decisions.
-   Proposed plan: `../plans/website-privacy-support.md` (November 13); awaiting
-   Felipe's review, with private recipient/operator identity still open.
+1. Review the implemented Privacy/Support pages and finish their private form
+   configuration when ready. Felipe approved the plan and source implementation;
+   44 website tests/build pass. Confirm private recipient ownership and real
+   CAPTCHA/email acceptance before enabling messages. Public hosting/publication
+   and final deployment-specific privacy facts remain separate decisions.
 2. Finish the remaining focused native checks when devices are available:
    Android widget sizes, list/Plan content, checkoff and Pending/reconnect;
    Android calendar only if it is included in the intended Android release.

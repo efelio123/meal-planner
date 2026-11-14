@@ -22,7 +22,7 @@ Hosting/publication is not configured or authorized by this implementation.
 ## Editing
 
 - **Copy:** `src/site/pages/home.html`, `features.html`, `story.html`, `faq.html`,
-  and `demo.html`. These are real HTML, not generated preview fragments.
+  `privacy.html`, `support.html`, and `demo.html`. These are real HTML, not generated preview fragments.
 - **Header/footer/metadata:** `src/site/layout.html`, route metadata in
   `scripts/build.js`. App logo links Home; Features, Our story, and Demo are real
   directory routes. FAQ is in the footer. Unknown URLs return a real 404 locally.
@@ -78,3 +78,53 @@ API, Clerk origins, scheduling, backup and deployment gates are documented in
 For a browser UI rehearsal with fictional accounts and a mocked provider only:
 `node tests/fixtures/browser-server.js` (loopback port 4182). The fixture never
 ships in `dist`, has no real credentials/database, and is not a live-auth test.
+
+## Privacy and private-recipient support
+
+`/privacy/` describes the current private-testing practices, including local demo
+storage, household visibility, Calendar/widget data, backups and deletion limits.
+Review the copy against the actual public deployment before publication. It does
+not assert an enforced 30-day retention deadline or public app availability.
+
+`/support/` includes help topics and a contact form. The receiving email is never
+included in source, public configuration or requests; configure it privately at
+Formspree. The form is disabled by default and loads no third-party spam service
+until both reviewed public values are provided at build/start time:
+
+- `WEB_PUBLIC_SUPPORT_FORM_ID`: the opaque ID from a verified **Free** Formspree
+  form, not an email, account API key or whole URL.
+- `WEB_PUBLIC_SUPPORT_CAPTCHA_SITE_KEY`: the public site key for a matching
+  **reCAPTCHA v2 checkbox** integration. Its secret belongs only in Formspree's
+  private CAPTCHA settings. Never supply the secret as a website variable.
+
+Partial/unsafe public configuration fails before output is replaced. These are
+independent of the account-deletion variables. Only Support receives the exact
+Formspree/Google submission and challenge permissions; Privacy/demo/marketing stay
+offline. Submission requires JavaScript; the no-JavaScript message is explicit.
+No new package, support API server, mailbox or paid domain is required.
+
+Before enabling a real form, confirm account ownership, Free/no-billing status,
+verified recipient, reCAPTCHA enabled with its matching private key and final
+domain restrictions. Inspect provider confirmation/error pages and notification
+content for recipient exposure. Approve one fictional message and verify actual
+inbox receipt. None of those checks is established by a mocked submission.
+Provider setup/publication are not performed by `npm run build`.
+
+Formspree Free currently processes 50 submissions/month. Over-limit messages can
+be accepted and held without email notifications; wait for capacity and reprocess
+through the dashboard rather than upgrading. Our success message says submitted,
+not delivered. No automatic retry or recipient-controlled routing; offline,
+unconfirmed, validation and rate-limit failures preserve the message in the page.
+Drafts are not stored in browser storage, and no app/session data is attached.
+Formspree's free 30-day dashboard view is not automatic deletion; support messages
+may remain at the provider and in the recipient mailbox. See the privacy copy.
+
+For an isolated browser rehearsal, `node tests/fixtures/support-browser-server.js`
+serves **http://127.0.0.1:4195/support/** with a fictional spam check and switchable
+success/offline/rate-limit/validation responses. It makes no external request and
+sends no email. Ctrl+C removes its owned temporary copy. It is excluded from the
+publishable build. Never present it as live Formspree/CAPTCHA acceptance.
+
+Official references: [Formspree's custom v2 setup](https://help.formspree.io/articles/form-and-project-settings/adding-a-custom-recaptcha-v2-key),
+[Google's rendering API](https://developers.google.com/recaptcha/docs/display),
+[quota behavior](https://help.formspree.io/articles/form-and-project-settings/over-limit-submissions).

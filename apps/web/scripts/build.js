@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { icon } from '../src/site/icons.js';
 import { accountConfig, accountPolicy, offlinePolicy } from './account-config.js';
+import { supportConfig, supportPolicy } from './support-config.js';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const output = path.join(root, 'dist');
@@ -13,9 +14,12 @@ const routes = {
   demo: ['/demo/', 'Try the demo — Meal Planner', 'Explore a fictional sample household. Create recipes, plan meals, and build your shopping list.'],
   story: ['/story/', 'Our story — Meal Planner', 'Meal Planner started with a familiar after-work question: what are we going to eat?'],
   faq: ['/faq/', 'Questions — Meal Planner', 'Answers about recipes, household sharing, the sample demo, and app availability.'],
+  privacy: ['/privacy/', 'Privacy Policy — Meal Planner', 'How Meal Planner handles account information, shared household content, Calendar, widgets and support messages.'],
+  support: ['/support/', 'Support — Meal Planner', 'Get help with sign-in, household sharing, Shopping, Calendar and widgets, or contact the creator of Meal Planner.'],
 };
 export async function build(env = process.env) {
   const config = accountConfig(env);
+  const support = supportConfig(env);
   // Delete only this script's resolved generated dist, never a computed workspace root.
   if (path.dirname(output) !== path.resolve(root) || path.basename(output) !== 'dist') throw new Error('Unsafe output target');
   await rm(output, { recursive: true, force: true });
@@ -29,6 +33,8 @@ export async function build(env = process.env) {
   await cp(path.join(root, 'src/site/icons.js'), path.join(output, 'assets/site/icons.js'));
   await cp(path.join(root, 'src/account'), path.join(output, 'assets/account'), { recursive: true });
   await writeFile(path.join(output, 'assets/account/config.js'), `export default ${JSON.stringify(config)};\n`);
+  await cp(path.join(root, 'src/support'), path.join(output, 'assets/support'), { recursive: true });
+  await writeFile(path.join(output, 'assets/support/config.js'), `export default ${JSON.stringify(support)};\n`);
   const icons = [];
   for (const file of (await readdir(path.join(root, 'public/icons'))).filter(f => f.endsWith('.svg'))) {
     const source = await readFile(path.join(root, 'public/icons', file), 'utf8');
@@ -43,7 +49,9 @@ export async function build(env = process.env) {
   for (const [page, [route, title, description]] of Object.entries(routes)) {
     const content = await readFile(path.join(root, `src/site/pages/${page}.html`), 'utf8');
     let html = layout.replace('{{content}}', content).replaceAll('{{title}}', title).replaceAll('{{description}}', description)
-      .replace('{{scripts}}', page === 'demo' ? '<script type="module" src="/assets/demo/app.js"></script>' : page === 'delete-account' ? '<script type="module" src="/assets/account/app.js"></script>' : '')
+      .replace('{{scripts}}', page === 'demo' ? '<script type="module" src="/assets/demo/app.js"></script>' : page === 'delete-account' ? '<script type="module" src="/assets/account/app.js"></script>' : page === 'support' ? '<script type="module" src="/assets/support/app.js"></script>' : '')
+      .replace('{{supportDisclosure}}', support.enabled ? 'Messages are processed by Formspree and sent to Felipe’s private inbox.' : 'Messaging will be available after the private preview.')
+      .replace('{{supportPrivacy}}', support.enabled ? 'The contact form uses Formspree for message handling and Google reCAPTCHA for spam prevention.' : 'The contact form is not accepting messages during this private preview. It does not load Formspree or Google reCAPTCHA. The following explains how the live form will handle messages once it is available.')
       .replace('{{featuresCurrent}}', page === 'features' ? 'aria-current="page"' : '')
       .replace('{{storyCurrent}}', page === 'story' ? 'aria-current="page"' : '')
       .replace('{{demoCurrent}}', page === 'demo' ? 'aria-current="page"' : '');
@@ -52,6 +60,7 @@ export async function build(env = process.env) {
       return icon(name);
     });
     if (page === 'delete-account') html = html.replace(offlinePolicy, accountPolicy(config));
+    if (page === 'support') html = html.replace(offlinePolicy, supportPolicy(support));
     const directory = path.join(output, route);
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, 'index.html'), html);
@@ -61,7 +70,7 @@ export async function build(env = process.env) {
   // No global CSP that would intersect with and disable account authentication.
   // Each document also carries its matching meta policy as defense in depth.
   for (const [page, [route]] of Object.entries(routes)) {
-    const policy = (page === 'delete-account' ? accountPolicy(config) : offlinePolicy) + "; frame-ancestors 'none'";
+    const policy = (page === 'delete-account' ? accountPolicy(config) : page === 'support' ? supportPolicy(support) : offlinePolicy) + "; frame-ancestors 'none'";
     for (const target of route === '/' ? ['/', '/index.html'] : [route + '*']) headers.push(target, `  Content-Security-Policy: ${policy}`);
   }
   headers.push('/404.html', `  Content-Security-Policy: ${offlinePolicy}; frame-ancestors 'none'`);
