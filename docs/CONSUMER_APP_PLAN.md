@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 13, 2026
+Last updated: November 22, 2026
 
 ## Current priority and scope — November 13, 2026
 
@@ -39,6 +39,18 @@ build pass; desktop/narrow browser layouts and mocked form states are checked.
 See `docs/qa/website-privacy-support.md`. Actual provider/CAPTCHA/inbox acceptance,
 private recipient setup, enlarged-text/device checks and hosting/publication
 remain separate. No family API, database, phone or cloud recovery changes.
+
+Recipe follow-up, November 22: Felipe approves the four-part recipe editor batch
+in `docs/plans/recipe-editor-followups-20261122.md`, including the Plan-origin
+Catalog navigation fix. Source implementation now keeps nested choice pages in
+their owning tab, repairs the emoji-entry layout, adds a direction-keyboard Save
+action that retains draft text without an API write, and supports dragging
+ingredient occurrences between sections with a white target highlight. Existing
+section/order fields support persistence; no API/schema/package changes. Targeted
+automated checks, typecheck, changed-file lint and an iOS JS export pass, with
+precise initial/rerun results in `docs/qa/recipe-editor-followups-20261122.md`.
+Native phone acceptance and a separately reviewed family build remain pending;
+this does not change either installed family app or enable deletion on the Mac.
 
 ## Purpose of this document
 

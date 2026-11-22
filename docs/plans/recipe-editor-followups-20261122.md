@@ -1,9 +1,10 @@
 # Recipe editor fixes and cross section ingredient dragging
 
-November 22, 2026. Proposed batch; awaiting Felipe's approval. Includes the
-pending [Plan Catalog navigation fix](plan-recipe-catalog-navigation.md) plus
-the three new requests below. Implementation will use focused commits on
-`codex/fix-plan-recipe-catalog-navigation`; no app code has changed yet.
+November 22, 2026. Approved by Felipe ("Looks good. Implement"). Includes the
+[Plan Catalog navigation fix](plan-recipe-catalog-navigation.md) plus the three
+requests below. Source implementation and automated validation are complete on
+`codex/fix-plan-recipe-catalog-navigation`; phone acceptance is pending. See
+[validation and phone checklist](../qa/recipe-editor-followups-20261122.md).
 
 ## Goal and order
 
@@ -123,9 +124,9 @@ unperformed device checks explicitly. No database suite for unchanged API/schema
 
 ## References and remaining decisions
 
-Approval of this batch covers the linked pending navigation plan as well.
-The proposed keyboard action is above the keyboard, rather than replacing a
-system key. No other product decisions are required before implementation.
+The approved batch covers the linked navigation plan as well. The keyboard
+action is above the keyboard, rather than replacing a system key. No remaining
+product decisions; native phone acceptance and deployment remain separate.
 
 Checked against installed SDK 58, React Native 0.88.1 and Sortables 1.10.1:
 [Expo Router](https://docs.expo.dev/versions/v58.0.0/sdk/router/),

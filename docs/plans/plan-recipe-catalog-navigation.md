@@ -1,7 +1,9 @@
 # Fix Catalog navigation while creating a recipe from Plan
 
-November 21, 2026. Investigation complete; awaiting Felipe's approval before
-implementation. Branch: `codex/fix-plan-recipe-catalog-navigation`.
+November 21, 2026. Approved with the expanded recipe batch November 22
+("Looks good. Implement"). Source implementation and automated validation are
+complete on `codex/fix-plan-recipe-catalog-navigation`; phone acceptance remains
+pending. See [validation and phone checklist](../qa/recipe-editor-followups-20261122.md).
 
 ## Goal
 
@@ -68,7 +70,8 @@ database suite is needed because this change has no database behavior.
 
 ## Open questions
 
-No product choices remain. Felipe's approval is required to implement this plan.
+No product choices remain. Implementation is approved; native phone review and
+any family deployment are separate from this source change.
 
 ## References
 
