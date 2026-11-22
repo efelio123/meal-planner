@@ -32,6 +32,13 @@ export default function PlanStackLayout() {
     <Stack.Screen name="recipe-create" options={{ title: 'New recipe' }} />
     <Stack.Screen name="ingredient-catalog" options={{ presentation: 'fullScreenModal', headerShown: false }} />
     <Stack.Screen name="catalog-food" options={{ title: 'Create Food item' }} />
+    <Stack.Screen name="catalog-choices/[kind]/index" options={{ title: 'Catalog choices' }} />
+    <Stack.Screen name="catalog-choices/[kind]/create" options={{ title: 'Create choice' }} />
+    <Stack.Screen name="catalog-choices/[kind]/[choiceId]" options={{ title: 'Edit choice' }} />
+    <Stack.Screen name="sheet/choice" options={({ route }) => {
+      const sheetId = (route.params as { sheetId?: string } | undefined)?.sheetId;
+      return nativeSheetRouteOptions(sheetId ? get(sheetId) : null, theme.elevatedSurface, Platform.OS);
+    }} />
     <Stack.Screen name="sheet/add" options={{ ...recipeSheetOptions([0.62, 0.96], theme.elevatedSurface, Platform.OS), sheetInitialDetentIndex: 'last' }} />
     <Stack.Screen name="sheet/edit" options={{ ...recipeSheetOptions([0.62, 0.96], theme.elevatedSurface, Platform.OS), sheetInitialDetentIndex: 'last' }} />
     <Stack.Screen name="sheet/date" options={recipeSheetOptions([0.7, 0.96], theme.elevatedSurface, Platform.OS)} />

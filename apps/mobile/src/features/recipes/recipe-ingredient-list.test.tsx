@@ -4,6 +4,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { RecipeIngredientList, type RecipeDragLock } from './recipe-ingredient-list';
 import type { RecipeIngredientDraft } from './recipe-form-utils';
 import { sortableTestItems } from './testing/sortables-mock';
+import { RecipeIngredientSections } from './recipe-ingredient-sections';
 
 jest.mock('react-native-sortables', () => jest.requireActual('./testing/sortables-mock'));
 jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets/src/mock'), scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args) }));
@@ -102,4 +103,22 @@ it('keeps the new first row separator hidden before and after React commits a to
   await view.rerender(<RecipeIngredientList {...props} ingredients={[rows[1], rows[0]]} />);
   expect(separatorOpacity('two')).toBe(0);
   expect(separatorOpacity('one')).toBe(1);
+});
+
+it.each(['released', 'cancelled'] as const)('allows a single row into an empty section and freezes its destination on %s', async (ending) => {
+  const props = setup([{ ...row, sectionKey: 'a' }]);
+  await render(<RecipeIngredientSections {...props} sections={[{ key: 'a', name: 'Chicken' }, { key: 'b', name: 'Sauce' }]} onAdd={jest.fn()} />);
+  const observer = screen.getByTestId('touch-observer').props.gesture;
+  const grid = screen.getByTestId('recipe-sortable-grid');
+  expect(screen.getByTestId('ingredient-drag-handle').props.mode).toBe('draggable');
+  await act(async () => { observer.onTouchesDown(); grid.props.onDragStart({ key: row.key }); });
+  await act(async () => { screen.getByTestId('ingredient-section-b').props.onItemEnter(); });
+  await act(async () => {
+    if (ending === 'released') observer.onTouchesUp({ handlerTag: 1 }); else observer.onTouchesCancel();
+    // End-of-drag animation must not retarget the row as it crosses its source.
+    screen.getByTestId('ingredient-section-b').props.onItemLeave();
+    screen.getByTestId('ingredient-section-a').props.onItemEnter();
+    grid.props.onActiveItemDropped({ key: row.key, indexToKey: [row.key] });
+  });
+  await waitFor(() => expect(props.onFinish).toHaveBeenCalledWith([row.key], ending === 'released', 'a', expect.objectContaining({ key: row.key, frozen: true, target: { sectionKey: 'b', beforeKey: null } })));
 });

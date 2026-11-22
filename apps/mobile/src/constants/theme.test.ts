@@ -30,6 +30,7 @@ for (const [id, appearances] of Object.entries(ThemePalettes)) {
       }
       for (const surface of [palette.screen, palette.surface, palette.elevatedSurface]) pairs.push([palette.link, surface, 4.5], [palette.error, surface, 4.5]);
       pairs.push([palette.primaryText, palette.primary, 4.5], [palette.inputText, palette.inputBackground, 4.5], [palette.inputPlaceholder, palette.inputBackground, 4.5], [palette.error, palette.errorSurface, 4.5], [palette.avatarText, palette.avatarBackground, 4.5], [palette.destructiveText, palette.destructive, 3]);
+      pairs.push([palette.dropTargetText, palette.dropTargetBackground, 4.5], [palette.dropTargetBorder, palette.dropTargetBackground, 3]);
       for (const [foreground, background, minimum] of pairs) {
         if (contrast(foreground, background) < minimum) throw new Error(`${id}/${mode}: ${foreground} on ${background} is ${contrast(foreground, background).toFixed(2)}; needs ${minimum}`);
       }
