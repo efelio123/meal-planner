@@ -7,7 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DeviceEventEmitter, Keyboard, Platform, StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet } from 'react-native';
 
 import { dragGrabFeedback } from '@/lib/haptics';
 import { api, type CatalogItem, type CatalogUnits, type Me, type Recipe } from '@/lib/api';
@@ -248,38 +248,42 @@ describe('Recipes through the actual Expo Router', () => {
     expect(mockedApi.updateRecipe.mock.calls[0][3]).not.toHaveProperty('ingredients');
   });
 
-  it.each(['released', 'cancelled'] as const)('persists only a confirmed cross-section drag: %s', async (ending) => {
+  it.each((['released', 'cancelled'] as const).flatMap((ending) => [
+    { ending, sourceName: 'Chicken', targetName: 'Sauce', sourceIndex: 0, targetIndex: 1 },
+    { ending, sourceName: 'Sauce', targetName: 'Chicken', sourceIndex: 1, targetIndex: 0 },
+  ]))('persists only a confirmed $ending drag from $sourceName to $targetName', async ({ ending, sourceName, targetName, sourceIndex, targetIndex }) => {
     const saved = recipe({
       ingredient_sections: [{ id: 'a', name: 'Chicken', position: 0 }, { id: 'b', name: 'Sauce', position: 1 }],
       ingredients: [{ ...recipe().ingredients![0], section_position: 0, note: 'for chicken' }, { ...recipe().ingredients![0], id: 'second', section_position: 1, position: 1, note: 'for sauce' }],
     });
     mockedApi.recipe.mockResolvedValue({ recipe: saved });
     const confirmed = ending === 'released' ? recipe({ ...saved, edit_revision: 2, ingredients: [
-      { ...saved.ingredients![1], position: 0 }, { ...saved.ingredients![0], section_position: 1, position: 1 },
+      { ...saved.ingredients![targetIndex], position: 0 }, { ...saved.ingredients![sourceIndex], section_position: targetIndex, position: 1 },
     ] }) : recipe({ ...saved, edit_revision: 2 });
     mockedApi.updateRecipe.mockResolvedValue({ recipe: confirmed });
     await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await screen.findByText('Plan'); await act(async () => router.navigate('/recipes/recipe-1/edit'));
     await screen.findByText('Note: for chicken');
     const zones = screen.getAllByTestId(/^ingredient-section-/u);
-    const source = zones.find((zone) => within(zone).queryByRole('header', { name: 'Chicken' }))!;
-    const destination = zones.find((zone) => within(zone).queryByRole('header', { name: 'Sauce' }))!;
+    const source = zones.find((zone) => within(zone).queryByRole('header', { name: sourceName }))!;
+    const destination = zones.find((zone) => within(zone).queryByRole('header', { name: targetName }))!;
     const grid = within(source).getByTestId('recipe-sortable-grid');
     const observer = within(source).getByTestId('recipe-touch-observer').props.gesture;
     const key = grid.props.data[0].key;
     await act(async () => { observer.onTouchesDown(); grid.props.onDragStart({ key }); });
     await act(async () => { destination.props.onItemEnter(); });
     await act(async () => {
-      if (ending === 'released') observer.onTouchesUp({ handlerTag: 1 }); else observer.onTouchesCancel();
+      if (ending === 'released') { observer.onTouchesUp({ handlerTag: 1 }); observer.onTouchesCancel(); }
+      else { observer.onTouchesCancel(); observer.onTouchesUp({ handlerTag: 1 }); }
       grid.props.onActiveItemDropped({ key, indexToKey: [key] });
     });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(false));
-    const currentSauce = screen.getAllByTestId(/^ingredient-section-/u).find((zone) => within(zone).queryByRole('header', { name: 'Sauce' }))!;
-    expect(within(currentSauce).getByTestId('recipe-sortable-grid').props.data.map((item: { note: string }) => item.note)).toEqual(ending === 'released' ? ['for sauce', 'for chicken'] : ['for sauce']);
+    const currentSauce = screen.getAllByTestId(/^ingredient-section-/u).find((zone) => within(zone).queryByRole('header', { name: targetName }))!;
+    expect(within(currentSauce).getByTestId('recipe-sortable-grid').props.data.map((item: { note: string }) => item.note)).toEqual(ending === 'released' ? [saved.ingredients![targetIndex].note, saved.ingredients![sourceIndex].note] : [saved.ingredients![targetIndex].note]);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledTimes(1));
     const payload = mockedApi.updateRecipe.mock.calls[0][3];
-    if (ending === 'released') expect(payload.ingredients?.map((item) => [item.note, item.section_position])).toEqual([['for sauce', 1], ['for chicken', 1]]);
+    if (ending === 'released') expect(payload.ingredients?.map((item) => [item.note, item.section_position])).toEqual([[saved.ingredients![targetIndex].note, targetIndex], [saved.ingredients![sourceIndex].note, targetIndex]]);
     else expect(payload).not.toHaveProperty('ingredients');
   });
 
@@ -881,8 +885,7 @@ describe('Recipes through the actual Expo Router', () => {
     expect(mockedApi.createRecipe).not.toHaveBeenCalled(); expect(mockedApi.updateRecipe).not.toHaveBeenCalled();
   });
 
-  it.each(['/recipes/create', '/plan/recipe-create', '/recipes/recipe-1/edit'])('keeps multiline direction text and closes only its keyboard from %s', async (path) => {
-    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  it.each(['/recipes/create', '/plan/recipe-create', '/recipes/recipe-1/edit'])('keeps the original multiline direction input without a keyboard Save action from %s', async (path) => {
     await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await screen.findByText('Plan'); await act(async () => { router.navigate(path as never); });
     await screen.findByLabelText('Recipe name');
@@ -892,14 +895,12 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent(input, 'focus');
     await fireEvent.changeText(input, 'Stir slowly.\nThen simmer.');
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 500, height: 300, width: 400, screenX: 0 } }); });
-    expect(screen.getByTestId('direction-keyboard-actions')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Save direction step' }));
-    expect(dismiss).toHaveBeenCalled();
     expect(screen.queryByTestId('direction-keyboard-actions')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save direction step' })).toBeNull();
+    await fireEvent(input, 'blur');
     expect(screen.getByLabelText('Direction step 1').props.value).toBe('Stir slowly.\nThen simmer.');
     expect(mockedApi.createRecipe).not.toHaveBeenCalled(); expect(mockedApi.updateRecipe).not.toHaveBeenCalled();
     await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
-    dismiss.mockRestore();
   });
 
   it('keeps the main recipe form in the shared scrollable screen while editing fields', async () => {

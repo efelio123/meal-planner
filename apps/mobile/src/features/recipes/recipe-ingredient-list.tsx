@@ -2,7 +2,7 @@ import type { ComponentRef, PropsWithChildren, ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View, type KeyDownEvent } from 'react-native';
 import { GestureDetector, GestureStateManager, useManualGesture, type ManualGestureConfig } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
-import Sortable, { useItemContext, useZoneContext } from 'react-native-sortables';
+import Sortable, { useIsInPortalOutlet, useItemContext, useZoneContext } from 'react-native-sortables';
 import { measure, useAnimatedReaction, useAnimatedRef, useDerivedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -41,9 +41,10 @@ function IngredientHandle({ ingredient, index, count, disabled, touch, onMove, t
 }) {
   const theme = useTheme();
   const { gesture } = useItemContext();
+  const isFloatingCopy = useIsInPortalOutlet();
   const key = ingredient.key;
   const observer = useManualGesture({
-    enabled: !disabled,
+    enabled: !disabled && !isFloatingCopy,
     shouldCancelWhenOutside: false,
     simultaneousWith: gesture as unknown as ManualGestureConfig['simultaneousWith'],
     onTouchesDown: () => {
@@ -61,7 +62,10 @@ function IngredientHandle({ ingredient, index, count, disabled, touch, onMove, t
     },
     onTouchesCancel: () => {
       'worklet';
-      if (touch.get().key === key) touch.set({ ...touch.get(), phase: 'cancelled' });
+      // A portal disappearing after a valid UP can send a late CANCEL.
+      // Terminal phases are monotonic: neither cancellation nor release may
+      // overwrite the other for this touch sequence.
+      if (touch.get().key === key && touch.get().phase === 'down') touch.set({ ...touch.get(), phase: 'cancelled' });
       const active = transfer?.state.get();
       if (active?.key === key) transfer?.state.set({ ...active, frozen: true });
     },
@@ -71,8 +75,7 @@ function IngredientHandle({ ingredient, index, count, disabled, touch, onMove, t
     const position = onMove(key, direction);
     if (position !== null) AccessibilityInfo.announceForAccessibility(`${ingredient.catalogItemName}, position ${position} of ${count}`);
   };
-  return <GestureDetector gesture={observer}>
-    <View collapsable={false}>
+  const handle = <View collapsable={false}>
       <Sortable.Handle mode={disabled ? 'non-draggable' : 'draggable'}>
         <View
           accessible accessibilityRole="adjustable"
@@ -102,8 +105,10 @@ function IngredientHandle({ ingredient, index, count, disabled, touch, onMove, t
           </View>
         </View>
       </Sortable.Handle>
-    </View>
-  </GestureDetector>;
+    </View>;
+  // Sortables renders a second visual copy in its portal. Only the original
+  // handle must track the actual pointer; the copy never owns that touch.
+  return isFloatingCopy ? handle : <GestureDetector gesture={observer}>{handle}</GestureDetector>;
 }
 
 /** Measure native row frames on the UI thread, including during parent auto-scroll. */
@@ -128,7 +133,7 @@ function IngredientDropRow({ children, transfer, itemKey, nextKey }: PropsWithCh
   const indicator = useAnimatedStyle(() => ({ opacity: transfer.state.get()?.target?.sectionKey === transfer.sectionKey && transfer.state.get()?.target?.beforeKey === itemKey ? 1 : 0 }));
   return <Animated.View collapsable={false} ref={ref}>
     {children}
-    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.insertionLine, { backgroundColor: theme.dropTargetBorder }, indicator]} />
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.insertionLine, { backgroundColor: theme.link }, indicator]} />
   </Animated.View>;
 }
 

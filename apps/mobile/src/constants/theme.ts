@@ -18,9 +18,9 @@ export type ThemeTokens = {
   link: string; error: string; errorSurface: string; disabled: string; activity: string;
   destructive: string; destructiveText: string; scrim: string; grabber: string;
   avatarBackground: string; avatarText: string;
-  dropTargetBackground: string; dropTargetText: string; dropTargetBorder: string;
+  dropTargetBackground: string;
 };
-const dropTarget = { dropTargetBackground: '#ffffff', dropTargetText: '#1c1c1e', dropTargetBorder: '#1c1c1e' };
+const dropTarget = { dropTargetBackground: '#ffffff' };
 const lightFeedback = { ...dropTarget, error: '#b42318', errorSurface: '#fef3f2', destructive: '#ff3b3b', destructiveText: '#ffffff', scrim: 'rgba(0,0,0,0.45)' };
 const darkFeedback = { ...dropTarget, error: '#ffb4ab', errorSurface: '#4a1715', destructive: '#ff3b3b', destructiveText: '#ffffff', scrim: 'rgba(0,0,0,0.6)' };
 

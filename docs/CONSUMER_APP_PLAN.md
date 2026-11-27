@@ -1,6 +1,6 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 22, 2026
+Last updated: November 27, 2026
 
 ## Current priority and scope — November 13, 2026
 
@@ -43,14 +43,22 @@ remain separate. No family API, database, phone or cloud recovery changes.
 Recipe follow-up, November 22: Felipe approves the four-part recipe editor batch
 in `docs/plans/recipe-editor-followups-20261122.md`, including the Plan-origin
 Catalog navigation fix. Source implementation now keeps nested choice pages in
-their owning tab, repairs the emoji-entry layout, adds a direction-keyboard Save
-action that retains draft text without an API write, and supports dragging
+their owning tab, repairs the emoji-entry layout, and supports dragging
 ingredient occurrences between sections with a white target highlight. Existing
 section/order fields support persistence; no API/schema/package changes. Targeted
 automated checks, typecheck, changed-file lint and an iOS JS export pass, with
 precise initial/rerun results in `docs/qa/recipe-editor-followups-20261122.md`.
 Native phone acceptance and a separately reviewed family build remain pending;
 this does not change either installed family app or enable deletion on the Mac.
+
+Recipe review follow-up, November 27: Felipe requests reverting the direction
+keyboard Save action, reports intermittent upward section drops cancelling
+despite a visible highlight, and asks for a subtler highlight. Restore original
+multiline direction entry; use a white target tint at 15% opacity. Remove the
+floating row's duplicate pointer observer and prevent late cancel callbacks from
+overwriting a confirmed release, while genuine cancellation still preserves the
+draft. Follow-up validation and remaining phone review are recorded in the same
+recipe-editor QA note. No family API, database or installed phone update.
 
 ## Purpose of this document
 

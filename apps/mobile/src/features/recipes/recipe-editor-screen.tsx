@@ -90,21 +90,6 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
   const interactionId = `${scope}:${dragEpoch}`;
   const interactionRef = useRef(interactionId);
   const [steps, setSteps] = useState<RecipeDirectionDraft[]>([]);
-  const [focusedDirection, setFocusedDirection] = useState<string | null>(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
-  const directionInputs = useRef(new Map<string, ComponentRef<typeof ThemedInput>>());
-  useEffect(() => {
-    const subscriptions = [
-      Keyboard.addListener('keyboardDidShow', () => { if (focused.current) setKeyboardVisible(true); }),
-      Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false)),
-    ];
-    return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, []);
-  const finishDirection = () => {
-    if (focusedDirection) directionInputs.current.get(focusedDirection)?.blur();
-    setFocusedDirection(null);
-    Keyboard.dismiss();
-  };
   const stepsRef = useRef(steps);
   useLayoutEffect(() => { draftRef.current = draft; stepsRef.current = steps; }, [draft, steps]);
   useEffect(() => {
@@ -153,7 +138,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
   }, [dragBlocked]);
   useFocusEffect(useCallback(() => {
     focused.current = true;
-    return () => { focused.current = false; setFocusedDirection(null); setKeyboardVisible(false); cancelDrag(); };
+    return () => { focused.current = false; cancelDrag(); };
   }, [cancelDrag]));
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => { if (state !== 'active') cancelDrag(); });
@@ -257,7 +242,6 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
     ingredientsRef.current = [];
     setIngredients([]);
     setSteps([]);
-    setFocusedDirection(null);
     setIngredientsDirty(false);
     setStepsDirty(false);
     setLoadedScope(editing ? null : scope);
@@ -649,11 +633,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
       {Platform.OS === 'ios' && allowed ? <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button accessibilityLabel={saveLabel} disabled={saveDisabled} hidesSharedBackground onPress={() => void save()} tintColor={saveDisabled ? theme.textSecondary : theme.link} variant="plain">{saveLabel}</Stack.Toolbar.Button>
       </Stack.Toolbar> : null}
-      <Screen layout="tab-stack" contentAlignment="top" animatedScrollRef={scrollRef} testID="recipe-editor-screen"
-        inlineKeyboardActive={keyboardVisible}
-        footer={focusedDirection && keyboardVisible ? <View collapsable={false} testID="direction-keyboard-actions" style={{ alignItems: 'flex-end', backgroundColor: theme.surface, borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Save direction step" onPress={finishDirection} style={{ minHeight: 44, minWidth: 64, alignItems: 'center', justifyContent: 'center' }}><ThemedText themeColor="link" style={{ fontWeight: '600' }}>Save</ThemedText></Pressable>
-        </View> : undefined}>
+      <Screen layout="tab-stack" contentAlignment="top" animatedScrollRef={scrollRef} testID="recipe-editor-screen">
         <View style={styles.content}>
           {editing && loading ? <ActivityIndicator accessibilityLabel="Loading recipe for editing" color={theme.activity} /> : null}
           {editing && error && !editorLoaded ? <View style={styles.errorBlock}>
@@ -713,11 +693,8 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
                   <View style={[styles.stepNumber, { backgroundColor: theme.surfaceSelected }]}><ThemedText themeColor="link" style={styles.stepNumberText}>{index + 1}</ThemedText></View>
                   <ThemedText themeColor="textSecondary">Step {index + 1}</ThemedText>
                 </View>
-                <ThemedInput ref={(input) => { if (input) directionInputs.current.set(step.key, input); else directionInputs.current.delete(step.key); }} accessibilityLabel={`Direction step ${index + 1}`} editable={editable} multiline
-                  onFocus={() => setFocusedDirection(step.key)} onBlur={() => setFocusedDirection((current) => current === step.key ? null : current)}
-                  onChangeText={(instruction) => { setSteps((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, instruction } : item)); setStepsDirty(true); }} placeholder="Describe this step" textAlignVertical="top" value={step.instruction} style={styles.stepInput} />
+                <ThemedInput accessibilityLabel={`Direction step ${index + 1}`} editable={editable} multiline onChangeText={(instruction) => { setSteps((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, instruction } : item)); setStepsDirty(true); }} placeholder="Describe this step" textAlignVertical="top" value={step.instruction} style={styles.stepInput} />
                 <View style={styles.stepActions}>
-                  {focusedDirection === step.key && !keyboardVisible ? <Pressable accessibilityRole="button" accessibilityLabel="Save direction step" onPress={finishDirection} style={styles.stepAction}><ThemedText themeColor="link">Save</ThemedText></Pressable> : null}
                   <Pressable accessibilityLabel={`Move step ${index + 1} up`} accessibilityState={{ disabled: index === 0 || !editable }} disabled={index === 0 || !editable} onPress={() => { setSteps((current) => moveDirectionStep(current, index, -1)); setStepsDirty(true); }} style={styles.stepAction}><ThemedText themeColor={index === 0 ? 'textSecondary' : 'link'}>↑ Up</ThemedText></Pressable>
                   <Pressable accessibilityLabel={`Move step ${index + 1} down`} accessibilityState={{ disabled: index === steps.length - 1 || !editable }} disabled={index === steps.length - 1 || !editable} onPress={() => { setSteps((current) => moveDirectionStep(current, index, 1)); setStepsDirty(true); }} style={styles.stepAction}><ThemedText themeColor={index === steps.length - 1 ? 'textSecondary' : 'link'}>↓ Down</ThemedText></Pressable>
                   <Pressable accessibilityLabel={`Remove step ${index + 1}`} accessibilityRole="button" disabled={!editable} onPress={() => { setSteps((current) => current.filter((_item, itemIndex) => itemIndex !== index)); setStepsDirty(true); }} style={styles.stepAction}><ThemedText themeColor="error">Remove</ThemedText></Pressable>

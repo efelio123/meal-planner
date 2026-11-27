@@ -3,7 +3,7 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { RecipeIngredientList, type RecipeDragLock } from './recipe-ingredient-list';
 import type { RecipeIngredientDraft } from './recipe-form-utils';
-import { sortableTestItems } from './testing/sortables-mock';
+import { sortableTestItems, SortableTestPortal } from './testing/sortables-mock';
 import { RecipeIngredientSections } from './recipe-ingredient-sections';
 
 jest.mock('react-native-sortables', () => jest.requireActual('./testing/sortables-mock'));
@@ -70,6 +70,32 @@ it('offers nonvisual movement by position and announces a completed move', async
   announce.mockRestore();
 });
 
+it.each([
+  { first: 'released', second: 'cancelled', completed: true },
+  { first: 'cancelled', second: 'released', completed: false },
+])('does not overwrite a terminal $first with a late $second', async ({ first, second, completed }) => {
+  const props = setup();
+  await render(<RecipeIngredientList {...props} />);
+  const observer = screen.getAllByTestId('touch-observer')[0].props.gesture;
+  const grid = screen.getByTestId('recipe-sortable-grid');
+  await act(async () => { observer.onTouchesDown(); grid.props.onDragStart({ key: 'one' }); });
+  await act(async () => {
+    for (const phase of [first, second]) {
+      if (phase === 'released') observer.onTouchesUp({ handlerTag: 1 }); else observer.onTouchesCancel();
+    }
+    grid.props.onActiveItemDropped({ key: 'one', indexToKey: ['two', 'one'] });
+  });
+  await waitFor(() => expect(props.onFinish).toHaveBeenCalledWith(['two', 'one'], completed));
+});
+
+it('does not attach another pointer observer to the floating visual copy', async () => {
+  const props = setup();
+  await render(<SortableTestPortal><RecipeIngredientList {...props} /></SortableTestPortal>);
+  expect(screen.queryByTestId('touch-observer')).toBeNull();
+  expect(screen.getAllByTestId('ingredient-drag-handle')).toHaveLength(2);
+  expect(props.onStart).not.toHaveBeenCalled();
+});
+
 it('ignores a late activation from a previous editor interaction', async () => {
   const props = setup();
   await render(<RecipeIngredientList {...props} />);
@@ -105,20 +131,23 @@ it('keeps the new first row separator hidden before and after React commits a to
   expect(separatorOpacity('one')).toBe(1);
 });
 
-it.each(['released', 'cancelled'] as const)('allows a single row into an empty section and freezes its destination on %s', async (ending) => {
-  const props = setup([{ ...row, sectionKey: 'a' }]);
+it.each((['released', 'cancelled'] as const).flatMap((ending) => [
+  { ending, source: 'a', target: 'b' }, { ending, source: 'b', target: 'a' },
+]))('moves from $source to empty $target only after a confirmed $ending', async ({ ending, source, target }) => {
+  const props = setup([{ ...row, sectionKey: source }]);
   await render(<RecipeIngredientSections {...props} sections={[{ key: 'a', name: 'Chicken' }, { key: 'b', name: 'Sauce' }]} onAdd={jest.fn()} />);
   const observer = screen.getByTestId('touch-observer').props.gesture;
   const grid = screen.getByTestId('recipe-sortable-grid');
   expect(screen.getByTestId('ingredient-drag-handle').props.mode).toBe('draggable');
   await act(async () => { observer.onTouchesDown(); grid.props.onDragStart({ key: row.key }); });
-  await act(async () => { screen.getByTestId('ingredient-section-b').props.onItemEnter(); });
+  await act(async () => { screen.getByTestId(`ingredient-section-${target}`).props.onItemEnter(); });
   await act(async () => {
-    if (ending === 'released') observer.onTouchesUp({ handlerTag: 1 }); else observer.onTouchesCancel();
+    if (ending === 'released') { observer.onTouchesUp({ handlerTag: 1 }); observer.onTouchesCancel(); }
+    else { observer.onTouchesCancel(); observer.onTouchesUp({ handlerTag: 1 }); }
     // End-of-drag animation must not retarget the row as it crosses its source.
-    screen.getByTestId('ingredient-section-b').props.onItemLeave();
-    screen.getByTestId('ingredient-section-a').props.onItemEnter();
+    screen.getByTestId(`ingredient-section-${target}`).props.onItemLeave();
+    screen.getByTestId(`ingredient-section-${source}`).props.onItemEnter();
     grid.props.onActiveItemDropped({ key: row.key, indexToKey: [row.key] });
   });
-  await waitFor(() => expect(props.onFinish).toHaveBeenCalledWith([row.key], ending === 'released', 'a', expect.objectContaining({ key: row.key, frozen: true, target: { sectionKey: 'b', beforeKey: null } })));
+  await waitFor(() => expect(props.onFinish).toHaveBeenCalledWith([row.key], ending === 'released', source, expect.objectContaining({ key: row.key, frozen: true, target: { sectionKey: target, beforeKey: null } })));
 });

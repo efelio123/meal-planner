@@ -13,6 +13,9 @@ type ItemState = {
   keyToIndex: SharedValue<Record<string, number>>;
 };
 const ItemContext = createContext<ItemState | null>(null);
+const PortalCopyContext = createContext(false);
+export const SortableTestPortal = ({ children }: PropsWithChildren) => <PortalCopyContext.Provider value>{children}</PortalCopyContext.Provider>;
+export function useIsInPortalOutlet() { return useContext(PortalCopyContext); }
 export const sortableTestItems = new Map<string, ItemState>();
 export function useZoneContext() {
   return { activeItemAbsolutePosition: useSharedValue(null), activeItemDimensions: useSharedValue(null) };

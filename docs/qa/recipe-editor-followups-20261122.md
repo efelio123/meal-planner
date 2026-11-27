@@ -2,6 +2,8 @@
 
 November 22, 2026. Branch `codex/fix-plan-recipe-catalog-navigation`.
 Implementation commit: `470d9e5`.
+November 27 follow-up below supersedes the direction-action/highlight behavior
+and adds release-race handling; the original validation retains its dated scope.
 Approved scope: `../plans/recipe-editor-followups-20261122.md` and its linked
 Plan Catalog navigation correction. No family deployment in this slice.
 
@@ -87,3 +89,40 @@ historical and does not validate these new native interactions.
 Routine review uses current appearance; the separately reviewed release gets a
 dedicated light/dark pass. A family build must apply the focused changes to the
 accepted family source, without including undeployed account-deletion work.
+
+## November 27 review follow up
+
+Felipe reports that cross-section dragging mostly works, but an upward drop can
+highlight a destination and then cancel. He rejects the directions Save action
+and requests a less obvious highlight. This is direct authorization for the
+focused follow-up; no broader recipe redesign or release is included.
+
+The handle's cancellation callback could overwrite its already recorded release.
+Sortables also renders a floating visual copy of the row; our handle attached a
+second passive observer there, although the library's own handle deliberately
+disables gesture ownership in that copy. Keep only the original observer and
+make release/cancel terminal for each touch sequence. A genuine cancel remains
+rejected even if an Up callback arrives later. Destination freezing and existing
+session/permission/draft validation remain in place.
+
+The highlight is now a white overlay at 15% opacity with normal theme text and
+insertion-marker colors. Restore the original direction fields and Screen
+keyboard handling; remove both forms of the direction Save action and its state.
+
+Regression coverage includes both upward/downward transfers with late cancel
+after release, late Up after cancellation, and no second observer in a floating
+copy. The recipe/Plan router tests verify saved assignment and draft preservation;
+the direction tests now assert ordinary multiline input without a keyboard action.
+
+Phone acceptance of these corrections remains pending. In particular, repeat
+upward drops into short/long and empty sections, with auto-scroll, then save and
+reopen. The initial 28-suite result is not a new physical gesture validation.
+
+November 27 validation: seven focused suites passed **170/170 tests** across
+recipe/Plan routing, ingredient drag/transfer/sections, Screen layout and themes.
+Typecheck caught the removed React Native `absoluteFillObject` helper in the new
+overlay; corrected it to the installed `StyleSheet.absoluteFill` API, then reran
+the affected drag/section component suite (**13/13 passing**), typecheck and
+changed-file lint (both passing). Whitespace check passed. Expo remains running
+and the local API health check returns ok. No new signed build, database tests,
+native layout/gesture acceptance or family phone deployment is claimed.

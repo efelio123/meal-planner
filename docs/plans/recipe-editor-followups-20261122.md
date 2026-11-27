@@ -41,21 +41,11 @@ show/hide, sheet drag-dismiss, reopening and recipe Save/reload.
 
 ## 3 Direction keyboard Save action
 
-While a direction input is focused and the software keyboard is open, show a
-right-aligned Save action immediately above the keyboard. Keep text multiline,
-including the normal Return key for line breaks. Save blurs the current input
-and closes the keyboard while retaining its current text in the recipe draft;
-it does not call the recipe API or save unrelated edits. Reopening the step
-remains possible, and the recipe's existing Save saves all changes.
-
-Use the shared action color (blue in the Phone palette). Reuse Screen's measured
-inline-keyboard frame and footer support for a keyboard-attached action bar on
-iOS/Android, with no additional keyboard avoidance owner or fixed keyboard-height
-offset. Hide the bar when focus moves to a non-direction field or the keyboard
-closes. Keep an explicit usable completion action for web/hardware-keyboard use.
-
-React Native 0.88 deprecates InputAccessoryView and documents multiline/tab-bar
-limitations. Do not introduce it or a new keyboard library for this action.
+Superseded November 27: Felipe dislikes the new action and explicitly requests
+reverting it. Restore the original multiline direction input and Screen keyboard
+handling. Remove the keyboard/footer Save action, inline fallback and associated
+focus/keyboard state. Directions remain in the recipe draft and save with the
+recipe's main Save. Do not replace the rejected action with another prompt.
 
 ## 4 Drag ingredients between sections
 
@@ -69,9 +59,9 @@ Reanimated and parent scroll reference. The library provides zone enter/leave/dr
 events; the app owns transfer validation and destination ordering. No package
 upgrade or replacement is proposed. Keep section-management reordering separate.
 
-- Highlight the hovered destination section with a white surface and readable
-  contrasting text; use a semantic theme role and a visible outline so it remains
-  identifiable in light appearance. Clear the highlight after leaving or dropping.
+- Highlight the hovered destination section with white at 15% opacity, revised
+  November 27 at Felipe's request. Keep normal semantic text colors and the
+  insertion marker. Clear the highlight after leaving or dropping.
 - Drop at the indicated insertion position in the target section. A header-only
   or empty target accepts the row at its end. Empty named sections and Other
   ingredients remain valid targets, with Other ingredients at the bottom.
@@ -81,6 +71,9 @@ upgrade or replacement is proposed. Keep section-management reordering separate.
   gesture, backgrounding, navigation, changed household/session, lost permission
   or invalid destination restores the original state. Zone-drop callbacks alone
   are not proof of a release; preserve the existing release/cancel guard.
+  The original pointer observer alone owns that decision; the floating visual
+  copy must not attach another observer, and a late cancellation must not
+  overwrite an already confirmed release (November 27 follow-up).
 - Auto-scroll to sections outside the viewport and render the lifted row above
   neighbouring sections. Headers, plus buttons and separators stay in place.
 - Preserve accessible reorder actions and the ingredient-details section picker
@@ -124,8 +117,8 @@ unperformed device checks explicitly. No database suite for unchanged API/schema
 
 ## References and remaining decisions
 
-The approved batch covers the linked navigation plan as well. The keyboard
-action is above the keyboard, rather than replacing a system key. No remaining
+The approved batch covers the linked navigation plan as well. The direction
+action was subsequently rejected and reverted at Felipe's request. No remaining
 product decisions; native phone acceptance and deployment remain separate.
 
 Checked against installed SDK 58, React Native 0.88.1 and Sortables 1.10.1:
