@@ -17,6 +17,7 @@ export default function ProfileStackLayout() {
       <Stack.Screen name="widgets" options={profileDetailHeader('Widgets')} />
       <Stack.Screen name="calendar-sync" options={profileDetailHeader('Calendar sync')} />
       <Stack.Screen name="appearance" options={profileDetailHeader('Appearance')} />
+      <Stack.Screen name="delete-account" options={profileDetailHeader('Delete account')} />
       <Stack.Screen name="my-account" options={profileDetailHeader('My account')} />
       <Stack.Screen name="my-households/index" options={profileDetailHeader('My households')} />
       <Stack.Screen name="my-households/create" options={profileDetailHeader('Create household')} />

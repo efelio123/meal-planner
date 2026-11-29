@@ -36,12 +36,17 @@ class Connection:
         self.results = results
 
     def execute(self, statement, parameters=None):
+        if "to_regclass('account_deletions')" in str(statement): return Result(False)
+        if 'FROM users WHERE id=:id AND deleted_at IS NULL FOR KEY SHARE' in str(statement): return Result(1)
         return self.results.pop(0)
 
 
 class Engine:
     def __init__(self, connections: list[Connection]) -> None:
         self.connections = connections
+
+    def connect(self):
+        return Engine([Connection([])]).begin()
 
     def begin(self):
         engine = self

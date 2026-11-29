@@ -19,34 +19,21 @@ a material product or technical decision changes.
 - A small, self-contained, low-risk change may be made without a formal plan;
   explain the change and validation clearly.
 
-## Agent roles and handoff
+## Agent roles and implementation
 
-- By default, the Codex chat agent works with Felipe on product/design decisions,
-  writes and revises plans in `docs/plans/`, and reviews implementation results.
-  It may update the roadmap or this working agreement when decisions change.
-- The VS Code coding agent implements approved plans, including application
-  code, tests, migrations, dependencies, and configuration. The Codex chat
-  agent must not take over a larger planned implementation unless Felipe
-  explicitly asks it to. Approval of a plan does not by itself change this
-  division of work.
-- After the VS Code agent delivers the larger implementation, either agent may
-  handle a small, self-contained, low-risk bug fix in that slice. The Codex
-  chat agent may make such a fix when Felipe asks for it, while preserving
-  unrelated work and running proportionate validation. Scope-changing or
-  substantial follow-ups return to planning and the VS Code agent by default.
-- After approval, the planning agent provides a copyable handoff prompt that
-  points to the plan and applicable design references, identifies the current
-  branch and uncommitted work to preserve, and states validation and review
-  expectations. The coding agent reports what changed and what remains
-  unverified. Make clear which agent owns each follow-up.
-- For other small changes that do not need a formal plan, use the VS Code
-  coding agent by default. Avoid simultaneous edits by both agents in the
-  shared worktree.
+- Felipe works directly with the Codex chat agent for product/design decisions,
+  planning, implementation, validation and review. After explicit plan approval,
+  this agent implements the approved work; a VS Code coding-agent handoff is no
+  longer the default. This preference was confirmed November 11, 2026.
+- Preserve the planning/approval requirements above. Implementation reports must
+  explain what changed, what passed validation and what remains unverified.
+- Use another coding agent only when Felipe requests that handoff. Avoid
+  simultaneous edits by multiple agents in the shared worktree.
 
 ## Working style
 
 - Work incrementally. Explain decisions, tradeoffs, and implementation details
-  in depth so Felipe understands every change. The VS Code coding agent may
+  in depth so Felipe understands every change. The Codex chat agent may
   write the code unless Felipe explicitly asks to write it himself. When a
   focused hands-on exercise would materially help Felipe learn, recommend it
   before deferring that piece.
@@ -110,6 +97,13 @@ a material product or technical decision changes.
   plan, add a payment method for a service, or accept any charge without
   Felipe's explicit approval. If a free quota is exhausted, let the service or
   workflow pause until reset rather than incur a charge.
+- For routine iPhone family-app signing renewals, follow
+  `docs/qa/ios-signing-renewal.md`. When Felipe requests renewal, use the existing
+  remote Mac connection and check cached valid app/widget profiles and the
+  desktop signing session before asking him to access the Mac. An automatic
+  Xcode No Accounts error alone does not establish that reauthentication is
+  needed. Preserve the accepted app version, data and widget identity; request
+  local authentication or unlocking only when the verified blocker requires it.
 - Never commit secrets, tokens, `.env` files, or personal data.
 
 ## Mobile source organization

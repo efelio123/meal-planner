@@ -113,7 +113,7 @@ export function useMealPlan() {
   const update = useCallback((entryId: string, values: MealPlanEntryInput & { expected_revision: number }) => {
     if (!householdId) return Promise.resolve();
     if (removals.current.has(entryId) || needsFreshRead.current.has(entryId)) return Promise.reject(new Error('Refresh the plan before changing this meal.'));
-    return mutate(() => api.updateMealPlanEntry(() => latestGetToken.current(), householdId, entryId, values));
+    return mutate(() => api.updateMealPlanEntry(() => latestGetToken.current(), householdId, entryId, values, latestState.current.week?.entries.find((entry) => entry.id === entryId)));
   }, [householdId, mutate]);
   const remove = useCallback((entryId: string, revision: number): Promise<void> => {
     if (!householdId || !isCurrentView()) return Promise.reject(new Error('The selected plan changed. Please try again.'));

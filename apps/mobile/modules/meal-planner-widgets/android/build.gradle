@@ -9,7 +9,10 @@ group = 'expo.modules.mealplannerwidgets'
 version = '1.0.0'
 android {
   namespace 'expo.modules.mealplannerwidgets'
-  defaultConfig { testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+  defaultConfig {
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
   buildFeatures { compose true }
   compileOptions { coreLibraryDesugaringEnabled true }
 }

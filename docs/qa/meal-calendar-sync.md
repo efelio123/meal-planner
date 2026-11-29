@@ -1,11 +1,11 @@
-# F12 — one-phone native calendar sync
+# F12 â€” one-phone native calendar sync
 
 Prepared locally November 2, 2026 on `codex/native-calendar-sync`.
 This is not a live rollout or physical-device acceptance record.
 
 ## Implemented
 
-- Profile → Calendar sync: native-stack page (`Screen layout="tab-stack"`).
+- Profile â†’ Calendar sync: native-stack page (`Screen layout="tab-stack"`).
   Manager setup, existing writable/new calendar, three editable meal times,
   common event length, household time zone, last success, retry, disconnect
   (Keep/Remove) and Owner manager transfer. Other members see read-only status.
@@ -30,7 +30,7 @@ This is not a live rollout or physical-device acceptance record.
   remain local; unrelated calendar contents are never uploaded.
 - Automatic foreground and successful Plan/Recipe/household refresh/mutation
   triggers; work coalesces and serializes across provider remounts. Meal saves do
-  not wait for calendar writes. Rolling coverage: local today −7 through +90.
+  not wait for calendar writes. Rolling coverage: local today âˆ’7 through +90.
 
 ## Automated validation
 
@@ -66,7 +66,7 @@ phone installation, merge or push is part of this local implementation.
   differ. Android app-created calendars are explicitly local-only. Prefer an
   existing shared family calendar; creating a calendar does not share it.
 
-## Physical/native release gate — UNRUN
+## Physical/native release gate â€” UNRUN
 
 Felipe says an iPhone will be available later. Before calling this feature ready:
 
@@ -104,7 +104,7 @@ same eleven counts. Every integration is disabled, with no registered writer.
 No working server was stopped/restarted. The family Mac database, Render and
 both installed phone apps were not changed.
 
-## Validation results — November 2
+## Validation results â€” November 2
 
 - Full disposable-PostgreSQL API suite: **251 passed** on the final API changes;
   Ruff passes. The calendar migration upgrade/downgrade and backfill/guard checks
@@ -125,3 +125,120 @@ both installed phone apps were not changed.
 
 Implementation commits: API/migration `50ca88f`; mobile `cd34fce`. Commits are
 local on the feature branch; nothing was pushed, merged or deployed.
+
+## First iPhone setup report and repair â€” November 3
+
+Felipe confirms full access is acceptable and should stay. He reports repeated
+calendar choices in Create in account, failed initial Enable, duplicated Enable
+actions, and a misleading replacement/reconnect error after choosing a different
+calendar. Read-only family evidence shows registration succeeded, configure
+returned 422, sync remains off, and no run/export/scan/success is recorded.
+The actual client passed runtime status metadata to the strict settings model.
+
+`docs/plans/calendar-setup-recovery.md` is approved and implemented on
+`codex/calendar-setup-recovery`: settings allow-list, source-ID account grouping,
+same-phone partial setup recovery and a single connection action per UI state.
+Final targeted validation passes **136 tests / 9 suites**, types and source lint.
+The existing saved connection and full-access setting are preserved. Native
+provider events are not modified by these automated checks; signed phone update
+and the user's recovery/retest are next. Original historical validation above
+retains its source boundaries. No backend/schema rollout is required.
+
+Phone repair delivery: `ca3358d` passes signed physical Release compilation and
+app/extension profile/signature/Keychain verification. The embedded JS contains
+the expected repair marker and family API URL. Installed in place on Felipe's
+phone; remote launch is awaiting unlock/open. Saved connection and family API/DB
+are preserved, with no event mutations performed by tools. Physical recovery and
+native event/provider acceptance remain unreported. See the repair plan for
+private artifact provenance and the explicit existing-destination change flow.
+
+After Felipe confirms unlock, remote launch of the installed calendar repair
+succeeds and the family API remains healthy. Setup and event operations are
+left to his explicit phone review; launch success is not provider acceptance.
+
+## Calendar actions and refresh follow-up — November 3
+
+Source `2622b77` makes page actions visibly outlined buttons, including Cancel,
+Retry, phone settings and Disconnect/change. Meal-time entry uses shared buttons;
+destructive event cleanup still requires explicit confirmation. Calendar controller
+identity now follows the session/household instead of auth getter identity, with
+latest committed credentials and stale-token rejection. Only an explicit pull
+animates refresh; foreground and meal-change reconciliation remain enabled.
+
+Targeted validation: **11 suites / 157 tests**, TypeScript and source ESLint pass.
+Signed physical Release compilation and app/widget verification pass; the update
+is installed in place and launched on Felipe's phone against the family API.
+The API/database are unchanged and health passes. Physical geometry, sustained-
+open behavior and provider acceptance await Felipe's review. The stale Previous
+exports history flag after Remove synced meals remains a separate backend follow-up.
+
+## Setup feedback and trigger filtering — November 3
+
+Approved plan: `docs/plans/calendar-feedback-and-widget-today.md`.
+First setup has page-scoped progress/result feedback; automatic reconciliation
+never shows that popup. Disconnect is outlined with semantic red text. GETs,
+shopping-review calls, ingredients/directions/cover edits and unchanged saves do
+not signal calendar work. Status reads are distinct from event reconciliation.
+True foregrounding and saved event-affecting changes retain the existing journal,
+server-authority fences and full Calendar access.
+
+Final targeted validation: **15 suites / 249 mobile tests**, TypeScript and source
+ESLint pass. No backend/schema/family DB/calendar events are modified by tests.
+Signed phone delivery and physical visual/overnight review remain separate gates.
+Historical kept-export cleanup and the stale recovery flag are still future work.
+
+Signed build delivery checkpoint: production source `be95b2b` is hash-verified in
+the preserved Mac workspace. Only reviewed plugin-generated Swift source copies
+are refreshed; no prebuild/dependency/API/DB change. Signed physical-device Release
+build succeeds for the existing family profiles. Strict app/extension signatures,
+both phone profiles, Keychain/App Group, scene lifecycle, embedded family API and
+new JS/native date-selection markers are verified. Hermes stores the progress
+string as UTF-16; the verification checks its actual encoding. Family health passes.
+
+The verified installer is retained privately on the Mac and the completed build
+job is removed. Both phones are unavailable at this checkpoint, so this update is
+NOT installed; active phone-release metadata correctly remains on `2622b77`.
+Physical popup geometry, tab navigation during setup, event-trigger behavior and
+overnight home-screen rollover await phone review. No push/merge is performed.
+
+Felipe subsequently makes his phone available and authorizes its update. Signed
+source `be95b2b` is rechecked against the retained JS digest and strict app/extension
+signature, then installed in place and launched successfully on his iPhone.
+Family health passes and private per-phone provenance is updated. Loryn remains
+on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
+popup, navigation/trigger behavior and overnight widget review remain pending.
+
+## Apple integration accepted; selector scrolling follow-up — November 3
+
+Felipe reports Calendar sync looks great and considers Apple integration done on
+his installed `be95b2b` build. Record this as user acceptance of the Apple/iCloud
+integration, not Android acceptance or proof of the widget's overnight rollover.
+Historical kept-event cleanup remains a future feature; its existing recovery
+limits and the stale-history-flag follow-up are not silently declared fixed.
+
+The remaining report is a Calendar selector opening at medium height with lower
+choices inaccessible by scrolling. It is the shared Catalog ChoicePicker, already
+using a ScrollView. Apply the accepted native-sheet ownership pattern: render its
+owned layout directly, preserve native root/header/footer Views, and bound every
+flex container/list with minHeight:0 while keeping fixed actions outside results.
+Calendar/account/event-length and related Catalog choices share the repair; keep
+existing detents, search, custom-unit, Create/Manage and scoped Back behavior.
+
+A focused regression verifies a long Calendar list and its final-choice selection,
+the native-frame hierarchy, and related Catalog footer actions; actual routed
+recipe/meal-plan tests cover nested returns. Physical medium/expanded detent,
+keyboard and scroll-settling acceptance remain a device check after delivery.
+
+Picker follow-up final targeted pass: **7 suites / 148 tests pass**, including
+actual Expo Router recipe/meal flows, picker behavior, native-sheet lifecycle and
+keyboard layout. TypeScript and source ESLint pass. No dependency/API/schema or
+calendar/widget sync logic changes. Physical scrolling remains pending delivery.
+
+Picker repair delivery: source `65de212` passes signed Release compilation and
+app/widget signature, Felipe profile, storage entitlements and embedded family
+API/new-picker-marker verification. The verified artifact is retained on the Mac,
+installed in place and launched on Felipe's iPhone. Family health passes; active
+per-phone provenance is updated and the completed build job removed. Loryn's app
+remains unchanged. Physical scrolling at medium/expanded height, search keyboard
+and final-row reachability after settling await Felipe's picker review. Apple's
+Calendar integration acceptance remains recorded independently of this UI fix.

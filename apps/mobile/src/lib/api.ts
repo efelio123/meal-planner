@@ -1,5 +1,6 @@
+import { calendarSettings } from '@/features/calendar-sync/settings';
 import type { CalendarRunInput, CalendarSettings, CalendarSnapshot, CalendarStatus } from '@/features/calendar-sync/types';
-import { notifyCalendarRefresh } from './calendar-refresh-events';
+import { calendarMutation, notifyCalendarRefresh } from './calendar-refresh-events';
 import type { HouseholdAccess, MemberPermissions, PermissionAction } from './household-permissions';
 import { notifyHouseholdAccessRefresh } from './household-access-events';
 import { apiOrigin } from '@/auth-config';
@@ -11,7 +12,7 @@ export type Household = HouseholdAccess & { id: string; name: string; time_zone:
 export type Me = { user: { id: string; email: string; display_name: string }; households: Household[] };
 export type ShoppingListItem = {
   id: string; name: string; is_checked: boolean; check_version?: number; checked_at: string | null; checked_by_user_id: string | null;
-  created_by_user_id: string; created_at: string; catalog_item_id?: string | null; catalog_item_type?: CatalogItemType;
+  created_by_user_id: string | null; created_at: string; catalog_item_id?: string | null; catalog_item_type?: CatalogItemType;
   category_id?: string | null; category_name?: string | null; category_emoji?: string | null; updated_at?: string;
   catalog_item_archived?: boolean; catalog_preferred_shopping_unit_code?: string | null;
   catalog_preferred_custom_shopping_unit_id?: string | null; catalog_preferred_store_id?: string | null;
@@ -31,12 +32,12 @@ export type ShoppingListItemInput = {
 export type CreatedInvitation = { id: string; expires_at: string; code: string };
 export type HouseholdMember = { membership_id: string; display_name: string; avatar_url: string | null; role: 'owner' | 'member'; joined_at: string; is_self: boolean; email?: string };
 export type PendingInvitation = { id: string; normalized_email: string; expires_at: string };
-export type ApiErrorCode = 'CALENDAR_SYNC_CONFLICT' | 'CALENDAR_MANAGER_REQUIRED' | 'HOUSEHOLD_ACTION_FORBIDDEN' | 'MEMBER_PERMISSIONS_CONFLICT' | 'OWNER_FULL_ACCESS' | 'DISPLAY_NAME_REQUIRED' | 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' | 'INVITATION_ALREADY_PENDING' | 'LAST_OWNER' | 'CATALOG_ITEM_ALREADY_EXISTS' | 'CATALOG_CHOICE_ALREADY_EXISTS' | 'CATALOG_CHOICE_IN_USE' | 'CATALOG_REFERENCE_ARCHIVED' | 'CATALOG_CATEGORY_COUNT_CHANGED' | 'RECIPE_REVISION_CONFLICT' | 'RECIPE_CATALOG_ITEM_ARCHIVED' | 'RECIPE_CREATE_REQUEST_ALREADY_USED' | 'MEAL_PLAN_SLOT_OCCUPIED' | 'MEAL_PLAN_REVISION_CONFLICT' | 'MEAL_PLAN_RECIPE_ARCHIVED' | 'MEAL_PLAN_REVIEW_STALE' | 'MEAL_PLAN_REQUEST_REUSED' | 'SHOPPING_ITEM_ALREADY_EXISTS';
+export type ApiErrorCode = 'ACCOUNT_DELETED' | 'RECIPE_NEEDS_REVIEW' | 'CALENDAR_SYNC_CONFLICT' | 'CALENDAR_MANAGER_REQUIRED' | 'HOUSEHOLD_ACTION_FORBIDDEN' | 'MEMBER_PERMISSIONS_CONFLICT' | 'OWNER_FULL_ACCESS' | 'DISPLAY_NAME_REQUIRED' | 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' | 'INVITATION_ALREADY_PENDING' | 'LAST_OWNER' | 'CATALOG_ITEM_ALREADY_EXISTS' | 'CATALOG_CHOICE_ALREADY_EXISTS' | 'CATALOG_CHOICE_IN_USE' | 'CATALOG_REFERENCE_ARCHIVED' | 'CATALOG_CATEGORY_COUNT_CHANGED' | 'RECIPE_REVISION_CONFLICT' | 'RECIPE_CATALOG_ITEM_ARCHIVED' | 'RECIPE_CREATE_REQUEST_ALREADY_USED' | 'MEAL_PLAN_SLOT_OCCUPIED' | 'MEAL_PLAN_REVISION_CONFLICT' | 'MEAL_PLAN_RECIPE_ARCHIVED' | 'MEAL_PLAN_REVIEW_STALE' | 'MEAL_PLAN_REQUEST_REUSED' | 'SHOPPING_ITEM_ALREADY_EXISTS';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
 export type MealEntryType = 'recipe' | 'leftovers' | 'eating_out';
 type MealEntryIdentity = { id: string; planned_for: string; meal_slot: MealSlot; edit_revision: number;
-  recipe_name?: string | null; cover_kind?: Recipe['cover_kind'] | null; cover_emoji?: string | null;
+  needs_review?: boolean; recipe_name?: string | null; cover_kind?: Recipe['cover_kind'] | null; cover_emoji?: string | null;
   archived_at?: string | null; ingredient_count?: number };
 export type MealPlanEntry = MealEntryIdentity & (
   | { entry_type?: 'recipe'; recipe_id: string; detail?: null }
@@ -134,7 +135,7 @@ export type Recipe = {
   edit_revision: number;
   created_at: string;
   updated_at: string;
-  archived_at: string | null;
+  archived_at: string | null; needs_review?: boolean;
   ingredient_count: number;
   ingredient_section_count?: number;
   ingredient_sections?: RecipeSection[];
@@ -195,7 +196,7 @@ const apiErrorMessages: Partial<Record<ApiErrorCode, string>> = {
   SHOPPING_ITEM_ALREADY_EXISTS: 'This item is already on the list. Open it to edit its details.',
 };
 
-async function request<T>(getToken: GetToken, path: string, init?: RequestInit, diagnostics?: StartupDiagnostics): Promise<T> {
+async function request<T>(getToken: GetToken, path: string, init?: RequestInit, diagnostics?: StartupDiagnostics, calendarBefore?: Record<string, unknown>): Promise<T> {
   const requestDiagnostics = path === '/v1/me' ? diagnostics : undefined;
   const tokenStartedAt = Date.now();
   let token: string | null = null;
@@ -221,16 +222,20 @@ async function request<T>(getToken: GetToken, path: string, init?: RequestInit, 
   requestDiagnostics?.record('me_response', Date.now() - fetchStartedAt, response.status);
   if (!response.ok) {
     let code: ApiErrorCode | undefined;
+    let reviewNames: string[] = [];
     try {
-      const body = await response.json() as { detail?: { code?: unknown } };
+      const body = await response.json() as { detail?: { code?: unknown; recipe_names?: unknown } };
       const candidate = body.detail?.code;
-      if (candidate === 'CALENDAR_SYNC_CONFLICT' || candidate === 'CALENDAR_MANAGER_REQUIRED' || candidate === 'HOUSEHOLD_ACTION_FORBIDDEN' || candidate === 'MEMBER_PERMISSIONS_CONFLICT' || candidate === 'OWNER_FULL_ACCESS' || candidate === 'DISPLAY_NAME_REQUIRED' || candidate === 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' || candidate === 'INVITATION_ALREADY_PENDING' || candidate === 'LAST_OWNER' || candidate === 'CATALOG_ITEM_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_IN_USE' || candidate === 'CATALOG_REFERENCE_ARCHIVED' || candidate === 'CATALOG_CATEGORY_COUNT_CHANGED' || candidate === 'RECIPE_REVISION_CONFLICT' || candidate === 'RECIPE_CATALOG_ITEM_ARCHIVED' || candidate === 'RECIPE_CREATE_REQUEST_ALREADY_USED' || candidate === 'MEAL_PLAN_SLOT_OCCUPIED' || candidate === 'MEAL_PLAN_REVISION_CONFLICT' || candidate === 'MEAL_PLAN_RECIPE_ARCHIVED' || candidate === 'MEAL_PLAN_REVIEW_STALE' || candidate === 'MEAL_PLAN_REQUEST_REUSED' || candidate === 'SHOPPING_ITEM_ALREADY_EXISTS') code = candidate;
+      if (candidate === 'RECIPE_NEEDS_REVIEW' && Array.isArray(body.detail?.recipe_names)) {
+        reviewNames = body.detail.recipe_names.filter((name): name is string => typeof name === 'string' && name.trim().length > 0 && name.length <= 160).slice(0, 5);
+      }
+      if (candidate === 'ACCOUNT_DELETED' || candidate === 'RECIPE_NEEDS_REVIEW' || candidate === 'CALENDAR_SYNC_CONFLICT' || candidate === 'CALENDAR_MANAGER_REQUIRED' || candidate === 'HOUSEHOLD_ACTION_FORBIDDEN' || candidate === 'MEMBER_PERMISSIONS_CONFLICT' || candidate === 'OWNER_FULL_ACCESS' || candidate === 'DISPLAY_NAME_REQUIRED' || candidate === 'HOUSEHOLD_MEMBER_ALREADY_EXISTS' || candidate === 'INVITATION_ALREADY_PENDING' || candidate === 'LAST_OWNER' || candidate === 'CATALOG_ITEM_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_ALREADY_EXISTS' || candidate === 'CATALOG_CHOICE_IN_USE' || candidate === 'CATALOG_REFERENCE_ARCHIVED' || candidate === 'CATALOG_CATEGORY_COUNT_CHANGED' || candidate === 'RECIPE_REVISION_CONFLICT' || candidate === 'RECIPE_CATALOG_ITEM_ARCHIVED' || candidate === 'RECIPE_CREATE_REQUEST_ALREADY_USED' || candidate === 'MEAL_PLAN_SLOT_OCCUPIED' || candidate === 'MEAL_PLAN_REVISION_CONFLICT' || candidate === 'MEAL_PLAN_RECIPE_ARCHIVED' || candidate === 'MEAL_PLAN_REVIEW_STALE' || candidate === 'MEAL_PLAN_REQUEST_REUSED' || candidate === 'SHOPPING_ITEM_ALREADY_EXISTS') code = candidate;
     } catch { /* Keep error responses safe and generic when their body is not JSON. */ }
     if (code === 'HOUSEHOLD_ACTION_FORBIDDEN') {
       const householdId = path.match(/^\/v1\/households\/([^/]+)/u)?.[1];
       if (householdId) notifyHouseholdAccessRefresh(householdId);
     }
-    const message = code === 'DISPLAY_NAME_REQUIRED'
+    const message = code === 'ACCOUNT_DELETED' ? 'Your account has been deleted.' : code === 'RECIPE_NEEDS_REVIEW' ? `${reviewNames.length ? `Review ingredients for: ${reviewNames.join(', ')}.` : 'Some planned recipes need their ingredients reviewed.'} Open the recipes and save their corrected ingredients before continuing.` : code === 'DISPLAY_NAME_REQUIRED'
       ? (apiErrorMessages[code] ?? 'Add a display name to continue.')
       : response.status === 410
         ? 'This invitation has expired.'
@@ -240,15 +245,14 @@ async function request<T>(getToken: GetToken, path: string, init?: RequestInit, 
   if ((!init?.method || init.method === 'GET') && /^\/v1\/households\/[^/]+\/(shopping-list|recipes|catalog\/items|meal-plan)(?:\?|$)/u.test(path)) {
     const householdId = path.split('/')[3]; if (householdId) notifyHouseholdAccessRefresh(householdId);
   }
-  if (/^\/v1\/households\/[^/]+\/(meal-plan(?:[/?]|$)|recipes(?:[/?]|$))/u.test(path) && !path.includes('calendar-run') || init?.method === 'PATCH' && /^\/v1\/households\/[^/?]+$/u.test(path)) {
-    const id = path.split('/')[3]; if (id) notifyCalendarRefresh(id);
-  }
+  const calendarChange = calendarMutation(path, init, calendarBefore);
+  if (calendarChange) { const id = path.split('/')[3]; if (id) notifyCalendarRefresh(id, calendarChange); }
   return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
 
 export const api = {
   calendarStatus: (token: GetToken, home: string) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`),
-  calendarConfigure: (token: GetToken, home: string, settings: CalendarSettings & { enabled: boolean; expected_revision: number; writer_secret?: string }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`, { method: 'PUT', body: JSON.stringify(settings) }),
+  calendarConfigure: (token: GetToken, home: string, settings: CalendarSettings & { enabled: boolean; expected_revision: number; writer_secret?: string }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync`, { method: 'PUT', body: JSON.stringify({ ...calendarSettings(settings), enabled: settings.enabled, expected_revision: settings.expected_revision, ...(settings.writer_secret !== undefined ? { writer_secret: settings.writer_secret } : {}) }) }),
   calendarRegister: (token: GetToken, home: string, input: { expected_revision: number; writer_secret: string; writer_id: string; writer_label: string; takeover_confirmed: boolean; new_destination_confirmed?: boolean }) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync/writer`, { method: 'POST', body: JSON.stringify(input) }),
   calendarTransfer: (token: GetToken, home: string, membership: string, revision: number) => request<CalendarStatus>(token, `/v1/households/${home}/calendar-sync/manager`, { method: 'POST', body: JSON.stringify({ membership_id: membership, expected_revision: revision }) }),
   calendarRun: (token: GetToken, home: string, input: CalendarRunInput) => request<CalendarSnapshot>(token, `/v1/households/${home}/meal-plan/calendar-run`, { method: 'POST', body: JSON.stringify(input) }),
@@ -261,8 +265,8 @@ export const api = {
     request<{ household: Household }>(getToken, '/v1/households', { method: 'POST', body: JSON.stringify({ name, time_zone: timeZone }) }),
   household: (getToken: GetToken, householdId: string) =>
     request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'GET' }),
-  updateHousehold: (getToken: GetToken, householdId: string, values: { name?: string; time_zone?: string }) =>
-    request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateHousehold: (getToken: GetToken, householdId: string, values: { name?: string; time_zone?: string }, calendarBefore?: Pick<Household, 'name' | 'time_zone'>) =>
+    request<{ household: Household }>(getToken, `/v1/households/${householdId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   householdMembers: (getToken: GetToken, householdId: string) =>
     request<{ members: HouseholdMember[] }>(getToken, `/v1/households/${householdId}/members`, { method: 'GET' }),
   householdMember: (getToken: GetToken, householdId: string, membershipId: string) =>
@@ -309,8 +313,8 @@ export const api = {
     request<MealPlanWeek>(getToken, `/v1/households/${householdId}/meal-plan?${typeof window === 'number' ? `week_offset=${window}` : `start_date=${encodeURIComponent(window)}`}`, { method: 'GET' }),
   createMealPlanEntry: (getToken: GetToken, householdId: string, values: MealPlanEntryInput) =>
     request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries`, { method: 'POST', body: JSON.stringify(values) }),
-  updateMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, values: MealPlanEntryInput & { expected_revision: number }) =>
-    request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, values: MealPlanEntryInput & { expected_revision: number }, calendarBefore?: MealPlanEntry) =>
+    request<{ entry: MealPlanEntry }>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   deleteMealPlanEntry: (getToken: GetToken, householdId: string, entryId: string, revision: number) =>
     request<void>(getToken, `/v1/households/${householdId}/meal-plan/entries/${entryId}?expected_revision=${revision}`, { method: 'DELETE' }),
   mealPlanShoppingReview: (getToken: GetToken, householdId: string, weekStart: string, weekEnd?: string) =>
@@ -362,8 +366,8 @@ export const api = {
     request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'GET' }),
   createRecipe: (getToken: GetToken, householdId: string, recipe: RecipeInput) =>
     request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes`, { method: 'POST', body: JSON.stringify(recipe) }),
-  updateRecipe: (getToken: GetToken, householdId: string, recipeId: string, values: RecipeUpdateInput) =>
-    request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  updateRecipe: (getToken: GetToken, householdId: string, recipeId: string, values: RecipeUpdateInput, calendarBefore?: Pick<Recipe, 'name'>) =>
+    request<{ recipe: Recipe }>(getToken, `/v1/households/${householdId}/recipes/${recipeId}`, { method: 'PATCH', body: JSON.stringify(values) }, undefined, calendarBefore),
   archiveRecipe: (getToken: GetToken, householdId: string, recipeId: string) =>
     request<void>(getToken, `/v1/households/${householdId}/recipes/${recipeId}/archive`, { method: 'POST' }),
   restoreRecipe: (getToken: GetToken, householdId: string, recipeId: string) =>

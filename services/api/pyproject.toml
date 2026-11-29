@@ -12,6 +12,8 @@ dependencies = [
     "clerk-backend-api>=6.0.0",
     "email-validator>=2.2.0",
     "fastapi[standard]>=0.141.1",
+    "google-cloud-firestore==2.34.1",
+    "google-auth==2.62.2",
     "psycopg[binary]>=3.3.5",
     "sqlalchemy>=2.0.52",
 ]

@@ -258,8 +258,8 @@ def test_shopping_list_schema_constraints_indexes_and_foreign_keys(database_conn
         database_connection.execute(text("DELETE FROM shopping_lists WHERE id = :id"), {"id": list_id})
     with pytest.raises(IntegrityError), database_connection.begin_nested():
         database_connection.execute(text("DELETE FROM households WHERE id = :id"), {"id": household_id})
-    with pytest.raises(IntegrityError), database_connection.begin_nested():
-        database_connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": creator_id})
+    database_connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": creator_id})
+    assert database_connection.execute(text("SELECT created_by_user_id FROM shopping_list_items WHERE id=:id"), {"id": item_id}).scalar_one() is None
 
     trigger_count = database_connection.execute(
         text(

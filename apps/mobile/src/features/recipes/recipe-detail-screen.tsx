@@ -123,6 +123,7 @@ export function RecipeDetailScreen() {
         <View style={styles.content}>
           {loading && !activeRecipe ? <ActivityIndicator accessibilityLabel="Loading recipe" color={theme.activity} /> : null}
           {activeRecipe ? <>
+            {activeRecipe.needs_review ? <ThemedText accessibilityRole="alert" themeColor="error">Some ingredients were removed after an account deletion. Review and save the ingredients before planning this recipe or reviewing shopping needs.</ThemedText> : null}
             <View style={styles.hero}>
               <RecipeCover recipe={activeRecipe} size="hero" />
               <ThemedText accessibilityRole="header" style={styles.title}>{activeRecipe.name}</ThemedText>

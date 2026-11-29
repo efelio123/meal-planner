@@ -1,6 +1,64 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 2, 2026
+Last updated: November 27, 2026
+
+## Current priority and scope — November 13, 2026
+
+Felipe confirms the Mac database is a private family trial, not a public consumer
+deployment. Pause the proposed Firestore provider pilot and further production
+recovery/retention rollout work. Keep the implemented code, validation evidence,
+working daily encrypted backups and tested off-Mac recovery. Do not create cloud
+resources/credentials, migrate the family database, enable account deletion there
+or delete old backups as part of this scope change.
+
+The private trial can continue on its accepted setup. Production deletion-history,
+retention and operational requirements must be revisited against the eventual
+public hosting design; their current implementation is not a prerequisite for
+ordinary family use or the next product review. This does not waive public-release
+privacy/account-deletion requirements or claim public-launch readiness.
+
+Naming decision, November 13: Felipe chooses to keep Meal Planner for now after
+reviewing alternatives and the tradeoffs of a descriptive name. Naming is no
+longer an immediate release task or blocker. Keep the existing app/site/theme
+name; revisit branding later if desired, with fresh availability checks before
+any rename. This is not a claim of exclusive trademark rights or store-title
+reservation. Return to product/release closeout: remaining device acceptance, the exact release
+candidate, and the public website's missing privacy/support information. See
+`docs/qa/v1-closeout-checkpoint.md` for the current scoped next steps. The detailed
+dated entries below retain historical results and do not override this priority.
+
+Website follow-up: Felipe approves `docs/plans/website-privacy-support.md` and
+direct implementation on `codex/website-privacy-support`. Privacy and Support
+routes, footer links, private-testing data-practice copy and the hidden-recipient
+contact form are implemented. The receiving email remains solely in the provider's
+private settings; source expects only a public Formspree form ID and matching
+public reCAPTCHA v2 key. Default preview cannot send and loads no external spam
+script. Formspree Free's quota/storage limitations are documented; no paid setup.
+Public operator name is Felipe Herrera. All 44 website tests and the production
+build pass; desktop/narrow browser layouts and mocked form states are checked.
+See `docs/qa/website-privacy-support.md`. Actual provider/CAPTCHA/inbox acceptance,
+private recipient setup, enlarged-text/device checks and hosting/publication
+remain separate. No family API, database, phone or cloud recovery changes.
+
+Recipe follow-up, November 22: Felipe approves the four-part recipe editor batch
+in `docs/plans/recipe-editor-followups-20261122.md`, including the Plan-origin
+Catalog navigation fix. Source implementation now keeps nested choice pages in
+their owning tab, repairs the emoji-entry layout, and supports dragging
+ingredient occurrences between sections with a white target highlight. Existing
+section/order fields support persistence; no API/schema/package changes. Targeted
+automated checks, typecheck, changed-file lint and an iOS JS export pass, with
+precise initial/rerun results in `docs/qa/recipe-editor-followups-20261122.md`.
+Native phone acceptance and a separately reviewed family build remain pending;
+this does not change either installed family app or enable deletion on the Mac.
+
+Recipe review follow-up, November 27: Felipe requests reverting the direction
+keyboard Save action, reports intermittent upward section drops cancelling
+despite a visible highlight, and asks for a subtler highlight. Restore original
+multiline direction entry; use a white target tint at 15% opacity. Remove the
+floating row's duplicate pointer observer and prevent late cancel callbacks from
+overwriting a confirmed release, while genuine cancellation still preserves the
+draft. Follow-up validation and remaining phone review are recorded in the same
+recipe-editor QA note. No family API, database or installed phone update.
 
 ## Purpose of this document
 
@@ -54,7 +112,221 @@ Current limitations that make the private system unsuitable for public consumers
 
 The Mac Mini deployment should remain the functioning family dashboard and a development laboratory. It should not become the public consumer production server.
 
-## Current consumer-app progress (November 1, 2026)
+## Backup/recovery release gate — November 11, 2026
+
+Felipe approves a read-only backup/recovery audit as the next v1 readiness task.
+The Mac family DB remains at `widget_devices`; account deletion is not deployed.
+Daily family snapshots are working and all 39 observed archive catalogs are
+readable. This audit performs no full restore. Family backup retention is not
+enforced, nested release copies exist, and no off-Mac family copy is verified.
+The separate legacy dashboard has its own Drive-synced backups; those do not
+protect the consumer family database. An existing Windows development dump is
+another scoped retention location. No backup, account or family data is deleted.
+Independent deletion-journal recovery, full isolated restore validation and
+finite retention across all known copies remain release gates. Audit evidence is
+in `docs/qa/backup-recovery-audit.md`; the proposed local tooling/test plan is
+`docs/plans/backup-recovery-hardening.md`. Felipe approves local tooling and
+synthetic restore-test implementation on November 11, then explicitly assigns
+implementation to this chat and retires the separate coding-agent default.
+Cloud storage, retention apply and live schedule/migration changes remain
+separate reviewed operational steps.
+
+The approved local tooling is implemented on `codex/backup-recovery-hardening`:
+signed same-snapshot backup manifests, independent deletion-history checkpoints,
+network-isolated restore/migration/replay and dry-run retention inventory. Final
+recovery validation passes 46 tests, including nine real PostgreSQL17 scenarios.
+The full API run passes 337 with nine opt-in Docker cases skipped there and passed
+separately; see `docs/qa/backup-recovery-hardening.md` for the narrow final-follow-up
+boundary. At completion of that local-tooling slice, nothing was deployed to
+the family Mac schedule/API/database; the operational follow-up below updates
+off-Mac storage, key recovery and scheduling. Retention and log policy remain gates.
+
+November 11 operational follow-up: Felipe approved and this chat completed
+`docs/plans/mac-backup-rollout.md` on `codex/mac-backup-rollout` (code `bd18a71`).
+The family backup job now creates signed daily snapshots, fully restores/compares
+them in disposable isolated databases, encrypts with pinned age 1.3.2, and queues
+only ciphertext in a private child of the existing Drive sync folder. The first
+real cloud copy was fetched through Drive, hash-checked, decrypted/authenticated
+using protected Windows recovery-key copies, and restored/compared again in an
+isolated Mac database. The 03:15 Arizona job and guarded login run are active;
+launchd exited 0, family HTTPS health passes, schema stays `widget_devices`.
+All 62 targeted tests pass on the Mac, including 10 real PostgreSQL scenarios.
+See `docs/qa/mac-backup-rollout.md`.
+
+Protected key copies now exist on both owned computers; an independent offline/
+password-manager copy is still user-managed and unverified. Later Drive uploads
+are queued, not automatically read-back verified. Existing-backup retention apply,
+cloud trash/revisions, durable off-host deletion-journal/checkpoint publication
+and its acceptable loss window remain separate gates. The API's unbounded Docker
+logs remain a separate service-rollout task. Account deletion is still not enabled
+on the family deployment; no 30-day maximum-retention or zero-loss claim is made.
+
+
+November 11 retention follow-up: Felipe approved
+`docs/plans/backup-retention-controls.md`; implementation `70764f8` on
+`codex/backup-retention-controls` adds signed backup-copy tracking, one-hour
+expiry previews and explicitly approved, guarded local cleanup. All 104 targeted
+Mac tests pass, including 10 real PostgreSQL scenarios. Windows passes 76 with
+18 platform/link skips, all covered by the Mac run. The actual read-only family
+report protects the signed generation, flags 39 legacy Mac dumps and one known
+Windows dump for review, and finds no executable expiry candidates. One Drive
+object and revision are observed; fresh downloaded ciphertext matches the prior
+verified recovery. Scoped cloud-trash enumeration remains unreliable, so cleanup
+is blocked. See `docs/qa/backup-retention-controls.md`.
+
+No real backup expiry, new daily-writer deployment or schedule change occurred.
+Concrete legacy/cloud expiry and recurring activation require review. Durable
+deletion-history publication and its loss-window decision follow separately before
+enabling account deletion on the family deployment. Retention is not yet enforced
+end to end.
+
+November 12 deletion-history source follow-up: Felipe approved
+`docs/plans/durable-deletion-history.md`; implementation `8957d26` on
+`codex/durable-deletion-history` completes source/disposable-test gate A. Encrypted
+PREPARED acknowledgement is required before erasure; publication/provider work
+has separate retry/completion state. Open operations block recovery, and only
+current fenced authority plus offline replay can produce operator readiness.
+The migration is `deletion_history`. Full disposable API validation passes 423
+tests with zero skips, plus 11 separate real PostgreSQL recovery scenarios.
+The 11 mobile tests and 35 website tests/build pass. A real Windows synthetic key copy decrypts Linux-produced
+records; its authenticated journal restores/replays in another isolated Mac DB.
+See `docs/qa/durable-deletion-history.md` for exact historical/final boundaries.
+
+No real Firestore resource or credential has been created/tested. The concrete
+proposal in `docs/plans/deletion-history-provider-pilot.md` is deferred by Felipe
+on November 13. Family API/schema/jobs remain unchanged at widget_devices.
+Provider acceptance, historical receipt bootstrap, journal-aware daily backup
+verification, retention/log enforcement and offline key custody remain gates
+before a separately reviewed family rollout. No zero-loss/public-ready claim.
+
+## Current consumer-app progress (November 5, 2026)
+
+Account deletion is implemented locally on `codex/account-deletion`, after
+Felipe approved the plan and directly assigned implementation. The mobile
+Profile and onboarding paths and separate website flow use one self-only API.
+A sole owner explicitly chooses a successor; contributed content is removed by
+default, with independent opt-in household handoff. Acceptance erases app data,
+revokes membership/device authority and durably retries Clerk deletion. Affected
+surviving recipes need review. Signed recovery ledgers replay deletion before a
+backup is exposed. The existing website was hash-preserved in baseline commit
+`75fe3cf`; its fictional demo remains separate. See `docs/plans/account-deletion.md`
+and `docs/qa/account-deletion.md` for exact validation and unverified boundaries.
+
+This is not a public-release completion claim. Native disposable-account checks,
+real Clerk web authentication/reverification, target deployment and retry
+scheduling, backup-retention enforcement, store review of handoff disclosures,
+and public website/API origins remain release gates. No live family database,
+phone build or provider account has been deleted for this feature. Next: complete
+those acceptance/operational gates, then package the release candidate.
+
+
+November 5 isolated account-deletion acceptance: a separate PostgreSQL database,
+API8001, website4181 and Expo8082 run are prepared with three disposable Clerk
+Development identities and synthetic removal/handoff/ownership fixtures. A
+fail-closed subject restriction protects the shared Development provider; no
+family account/data or installed app is a test target. Real website email-code
+sign-in and authenticated review passed. The test-only retry task runs every
+five minutes and at logon, with successful status and no overdue work. Full API
+validation passes 300 tests with zero skips; the website passes 35. Felipe then completed real web deletion after a focused seed-ledger purge fix.
+Independent checks confirm provider/local account removal, owner transfers,
+removal versus opt-in handoff, dependency review flags, personal-household purge
+and revoked widget credentials. The separate phone fixture remains intact.
+The targeted deletion suite passes 29 tests after that fix; the full 300-test
+result predates it. Felipe subsequently accepts real iPhone Expo Go sign-in,
+Back/reopen, Cancel and final deletion. Independent checks confirm the phone
+provider/local account removal, both successor/content outcomes, personal-home
+purge and all three revoked widget credentials. Both deletion jobs are completed.
+Installed-native widget/cache and Calendar-secret cleanup, Android acceptance
+and public release/deployment gates remain pending. Account cleanup preserves placed
+Home Screen widgets: clear household data/pending actions/credentials and show
+an Open Meal Planner to sign in state. Server widget-device removal revokes
+access rather than removing the OS widget; native review must verify this. Felipe approves the
+signed-out presentation follow-up, implemented in both native stores/renderers.
+Android core/renderer compile and 10 real native tests pass, plus 16 focused JS
+cleanup/controller tests. After Mac reconnection, all 15 updated Swift tests
+pass and an isolated signed native Release compiles. Meal Planner Test is
+installed/launched alongside Felipe's preserved family app with separately
+verified identities/groups and the specifically approved temporary private route
+to the disposable Windows database. No family DB/API update occurs. Felipe
+accepts physical small/medium/large widget data/checkoffs and deletion: placements
+remain, old data is replaced by sign-in prompts, widget taps open the test
+sign-in flow, and app reopen stays signed out. Server/provider deletion and zero
+pending jobs are verified. The owned temporary test route/tunnel are removed;
+original family routing is restored and healthy. Raw widget-file/Keychain audit
+is unrun because iOS denies direct access to that path; Calendar-secret, Android,
+accessibility and final release checks retain their separate gates. See
+`docs/qa/account-deletion-native-phone.md`. Felipe then requests full test teardown: the
+separate test app/widgets, fixture identities, disposable database/volume,
+isolated servers/retry task and owned build/config artifacts are removed.
+Family app/data/routing and ordinary API8000/Expo8081 are preserved; the original
+family API remains healthy. The source/QA record is retained, with no active
+account-deletion acceptance environment left running. Clerk test-mode codes do not prove real email
+transport. Public/family rollout gates above still apply. See
+`docs/qa/account-deletion-live-testing.md` for exact scope and remaining checks.
+
+
+November 4 recipe/Catalog review follow-up: Felipe directly authorizes local
+implementation of shared Catalog detail/edit access from ingredient sheets,
+clearer Category editing, immediate recipe add in Plan and scoped recipe-name
+prefill from Plan search. B08 is reopened (custom-unit action hidden during unit
+search); the subsequent compact-iOS modal-coordinate repair is accepted on the
+phone after Felipe confirms both custom-unit actions visible above the keyboard. B07's decimal-keypad trial is rejected after phone review and reverted to the
+regular keyboard. Follow-up aligns the custom-unit footer with other searches,
+pins Plan Create recipe above the keyboard and extends tap-to-save to replacing
+a planned recipe. B11 is closed by
+Felipe's retest. See `docs/plans/recipe-catalog-review-fixes.md` and
+`docs/qa/recipe-catalog-review-fixes.md`. No API/schema/dependency or installed
+family phone changes in this batch. Felipe subsequently accepts the complete
+November 4 review batch, including the regular-keyboard revert, matching footers,
+short Category Type label and immediate recipe replacement.
+
+November 4 Android family extension: Felipe requests the current app/widgets on
+his father's Galaxy S26 (Android 17). The first signed consumer release installs
+but exposes R8-stripped WorkManager/Glance constructors. A focused Android-only
+consumer-rule fix is committed on `codex/android-widget-release-compatibility`;
+the corrected signed APK builds and passes static verification. Felipe confirms
+private API browser health after correcting the phone's Tailscale network. He
+initially disconnects the phone, then returns and requests cable installation.
+The corrected 46ed260 APK installs in place; physical cold-start initialization
+reaches the sign-in screen with the app process alive, resolving the release
+startup crash. Felipe confirms installation and stops here to handle account
+setup/family join himself. Widget placement/taps and broader Android acceptance
+remain pending. See `docs/qa/android-family-widget-install.md`.
+No API/database/iPhone changes.
+
+
+November 3 release notes: Felipe accepts automatic widget availability. Before
+release he reports clipped welcome/login headings, chooses combined Shopping-list
+and Catalog search with Add buttons, and records weekly essentials/reminders as
+a future idea. The focused entry-typography repair is implemented separately;
+`docs/plans/shopping-search-and-add.md` was approved and implemented: Shopping
+search also finds active Catalog items with Add, purchased Add again, explicit
+Create with scoped prefill, and Store-filter explanations. Phone review remains
+separate from automated validation; see `docs/qa/shopping-search-and-add.md`.
+F17 weekly essentials is captured in the family-trial inventory, with ownership,
+reminder delivery and placement intentionally undecided; it is not release scope.
+
+
+November 3 widget-default request (approved and implemented locally): Felipe wants widgets
+available automatically, without enabling them in Profile. Keep the Widgets page
+for Refresh/status and necessary recovery; OS Home Screen placement stays manual.
+Existing old enabled preferences must not gate availability or erase pending
+checkoffs. See `docs/plans/widgets-default-availability.md`. This supersedes the
+original app-level opt-in decision. 162 targeted tests, TypeScript and source lint
+pass. The signed `8f26cad` update is installed in place and launched on Felipe's
+phone; physical review remains pending. Delivery is recorded in widget QA.
+
+Latest acceptance (November 3): Felipe accepts the Apple/iCloud calendar sync
+integration after testing source `be95b2b` on his iPhone. The remaining reported
+UI defect is the medium-height Calendar selector not scrolling through a long
+list; the focused shared-picker frame repair is implemented, validated and
+installed on Felipe's phone (`65de212`), pending his scrolling confirmation on
+`codex/calendar-feedback-widget-today`. Android Calendar acceptance, the widget's
+actual overnight rollover review, previously kept-export cleanup and the stale
+recovery-history flag retain their separate status; Apple acceptance does not
+claim those checks/features are complete. Loryn remains on the earlier `2622b77`
+phone build until her next explicitly requested update. See
+`docs/qa/meal-calendar-sync.md` for the accepted scope and picker follow-up.
 
 Release checkpoint: the accepted family-trial improvements and approved SDK 58
 patches merged through PR #15 as `d36b141`. PR and main Mobile/API CI pass,
@@ -220,6 +492,32 @@ specific unreported checks. No merge/push/cloud update is performed. See
 `docs/plans/family-widgets-rollout.md` and `docs/qa/widget-phone-review.md`.
 The new widget build's free signing expires November 9 at 9:23 PM Arizona time;
 Loryn retains her older build/expiry.
+
+November 3 calendar setup follow-up: Felipe confirms keeping full native Calendar
+access. His first iPhone setup creates/registers a destination but configure is
+rejected with 422 because the client spreads status metadata into settings. He
+also reports duplicate Enable actions, a repeated calendar/account picker and
+misleading same-phone reconnect behavior. The approved repair on
+`codex/calendar-setup-recovery` projects settings at the controller/JSON boundary,
+groups creation accounts by native source ID, resumes the saved destination and
+keeps uncertain work fenced. 136 targeted mobile tests, TypeScript and source
+lint pass. The signed phone update is verified, installed in place and launched after
+Felipe confirms unlock; actual provider/recovery acceptance remains pending. No dependency/API/schema
+change or manual family-state reset is performed.
+See `docs/plans/calendar-setup-recovery.md`.
+
+November 3 testing follow-up (approved and implemented locally): both family phones now
+have the verified calendar repair/widget build. Felipe requests first-setup-only
+progress/success feedback, calendar sync only on real app opening and saved
+calendar-relevant changes, a red-text outlined Disconnect button, and widgets
+following Today with midnight rollover. Investigation confirms reads currently
+emit calendar-change notifications and widget selection defaults to index zero.
+See `docs/plans/calendar-feedback-and-widget-today.md` for implementation and
+`docs/qa/meal-calendar-sync.md` / `docs/qa/widget-integration.md` for validation.
+Previously kept exports have no later cleanup UI after a separate binding is
+started; track scoped historical-destination cleanup as future work. Avoid
+implying new-calendar disconnect can clean an old destination. The stale recovery
+flag after successful removal remains a separate backend follow-up.
 
 Batch C scope (October 27): Felipe requests bottom-clipping review across the
 whole app rather than only the original three pages, and a standing rule for

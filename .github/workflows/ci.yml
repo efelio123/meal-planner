@@ -12,6 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  website:
+    name: Website checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm test
+        working-directory: apps/web
+
   mobile:
     name: Mobile checks
     runs-on: ubuntu-latest

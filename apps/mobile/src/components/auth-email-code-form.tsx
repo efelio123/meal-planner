@@ -1,3 +1,4 @@
+import { visualStyles } from '@/components/visual-roles';
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { type Href, Link, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -131,7 +132,7 @@ export function AuthEmailCodeForm({ mode }: { mode: Mode }) {
   return (
     <Screen layout="standalone">
       <View style={styles.content}>
-        <Text style={[styles.title, { color: theme.text }]}>{mode === 'sign-in' ? 'Welcome back' : 'Create your account'}</Text>
+        <Text accessibilityRole="header" style={[visualStyles.entryTitle, { color: theme.text }]}>{mode === 'sign-in' ? 'Welcome back' : 'Create your account'}</Text>
         <Text style={styles.description}>We’ll send a verification code to your email. No password needed.</Text>
         {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.error }]}>{error}</Text> : null}
         {!codeSent ? <>
@@ -151,7 +152,6 @@ export function AuthEmailCodeForm({ mode }: { mode: Mode }) {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  title: { fontSize: 30, fontWeight: '700' },
   description: { fontSize: 16, lineHeight: 22 },
   error: { fontSize: 15 },
 });

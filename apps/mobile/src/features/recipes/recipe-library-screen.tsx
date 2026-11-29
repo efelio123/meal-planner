@@ -63,6 +63,7 @@ export function RecipeLibraryScreen() {
                 <RecipeCover recipe={recipe} />
                 <View style={styles.cardText}>
                   <ThemedText numberOfLines={1} style={styles.recipeName}>{recipe.name}</ThemedText>
+                  {recipe.needs_review ? <ThemedText themeColor="error">Ingredients need review</ThemedText> : null}
                   <ThemedText themeColor="textSecondary">{recipe.ingredient_count} {recipe.ingredient_count === 1 ? 'ingredient' : 'ingredients'}</ThemedText>
                 </View>
             </Pressable>
@@ -75,6 +76,7 @@ export function RecipeLibraryScreen() {
                 <RecipeCover recipe={recipe} size="row" />
                 <View style={styles.listCopy}>
                   <ThemedText numberOfLines={1} style={styles.recipeName}>{recipe.name}</ThemedText>
+                  {recipe.needs_review ? <ThemedText themeColor="error">Ingredients need review</ThemedText> : null}
                   <ThemedText themeColor="textSecondary">{recipe.ingredient_count} {recipe.ingredient_count === 1 ? 'ingredient' : 'ingredients'}</ThemedText>
                 </View>
                 <DisclosureChevron />

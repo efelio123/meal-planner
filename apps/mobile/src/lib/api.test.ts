@@ -1,4 +1,5 @@
 import { api, ApiError, type GetToken } from '@/lib/api';
+import { subscribeCalendarRefresh } from './calendar-refresh-events';
 
 const fetchMock = jest.fn();
 
@@ -22,6 +23,11 @@ describe('mobile API client', () => {
     const headers = fetchMock.mock.calls[0][1].headers as Headers;
     expect(headers.get('Authorization')).toBe('Bearer session-token');
     expect([...headers.keys()].filter((key) => key.toLowerCase() === 'authorization')).toHaveLength(1);
+  });
+
+  it('names affected recipes in a shopping review without exposing arbitrary error text', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: { code: 'RECIPE_NEEDS_REVIEW', recipe_names: ['Soup', 123], message: 'Unsafe unrelated server detail' } }), { status: 409 }));
+    await expect(api.me(jest.fn().mockResolvedValue('token'))).rejects.toMatchObject({ code: 'RECIPE_NEEDS_REVIEW', message: 'Review ingredients for: Soup. Open the recipes and save their corrected ingredients before continuing.' });
   });
 
   it('does not make a request without a Clerk session token', async () => {
@@ -424,4 +430,36 @@ it('sends explicit planning dates and both shopping-review endpoints without a l
   expect(String(fetcher.mock.calls[0][0])).not.toContain('week_offset');
   expect(String(fetcher.mock.calls[1][0])).toContain('week_start=2026-12-24&week_end=2027-01-06');
   fetcher.mockRestore();
+});
+
+describe('calendar configuration request contract', () => {
+  it.each([true, false])('sends settings and authority only for enabled=%s, even when passed a status object', async (enabled) => {
+    globalThis.fetch = fetchMock; fetchMock.mockReset(); fetchMock.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    const input = { breakfast_time: '07:30', lunch_time: '12:15', dinner_time: '18:45', duration_minutes: 30, enabled,
+      expected_revision: 4, writer_secret: 'fixture-writer', manager_name: 'Fixture', is_manager: true, revision: 3,
+      writer_id: 'device', writer_linked: true, binding_id: 'binding', run_pending: false, time_zone: 'America/Phoenix' };
+    await api.calendarConfigure(async () => 'fixture-session', 'fixture-household', input);
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/v1\/households\/fixture-household\/calendar-sync$/u); expect(request.method).toBe('PUT');
+    expect(JSON.parse(request.body)).toEqual({ breakfast_time: '07:30', lunch_time: '12:15', dinner_time: '18:45', duration_minutes: 30, enabled, expected_revision: 4, writer_secret: 'fixture-writer' });
+  });
+});
+
+describe('calendar mutation notifications at the real request boundary', () => {
+  it('does not signal for navigation, no-op saves or failed mutations; signals a changed saved meal', async () => {
+    const listener = jest.fn(); const unsubscribe = subscribeCalendarRefresh(listener);
+    const token = async () => 'fixture'; globalThis.fetch = fetchMock;
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ entry: {}, recipe: {}, entries: [] }), { status: 200 }));
+    const entry = { id: 'e', planned_for: '2026-11-03', meal_slot: 'dinner', entry_type: 'recipe', recipe_id: 'r', detail: null } as import('./api').MealPlanEntry;
+    try {
+      await api.mealPlan(token, 'home'); await api.recipes(token, 'home'); await api.recipe(token, 'home', 'r');
+      await api.updateMealPlanEntry(token, 'home', 'e', { planned_for: entry.planned_for, meal_slot: 'dinner', recipe_id: 'r', expected_revision: 1 }, entry);
+      await api.updateRecipe(token, 'home', 'r', { expected_revision: 1, name: 'Tacos', steps: ['Changed'] }, { name: 'Tacos' });
+      expect(listener).not.toHaveBeenCalled();
+      await api.updateMealPlanEntry(token, 'home', 'e', { planned_for: '2026-11-04', meal_slot: 'dinner', recipe_id: 'r', expected_revision: 1 }, entry);
+      expect(listener).toHaveBeenCalledTimes(1); expect(listener).toHaveBeenCalledWith('home', { kind: 'plan' });
+      fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }));
+      await expect(api.deleteMealPlanEntry(token, 'home', 'e', 1)).rejects.toThrow(); expect(listener).toHaveBeenCalledTimes(1);
+    } finally { unsubscribe(); }
+  });
 });

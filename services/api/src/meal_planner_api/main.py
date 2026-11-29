@@ -703,3 +703,10 @@ def calendar_finish(household_id: UUID, payload: CalendarRunFinish, user: Annota
 from meal_planner_api.widget_routes import router as widget_router
 
 app.include_router(widget_router)
+
+
+from meal_planner_api.account_deletion_routes import AccountCORSMiddleware
+from meal_planner_api.account_deletion_routes import router as account_router
+
+app.include_router(account_router)
+app.add_middleware(AccountCORSMiddleware)

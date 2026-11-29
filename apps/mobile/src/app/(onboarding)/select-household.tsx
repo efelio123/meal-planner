@@ -1,3 +1,5 @@
+import { DeleteAccountAction } from '@/features/account-deletion/delete-account-action';
+import { visualStyles } from '@/components/visual-roles';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -33,7 +35,7 @@ export default function SelectHousehold() {
   return (
     <Screen layout="standalone">
       <View style={styles.content}>
-        <ThemedText style={styles.title}>Choose a household</ThemedText>
+        <ThemedText accessibilityRole="header" style={visualStyles.entryTitle}>Choose a household</ThemedText>
         {households.map((household) => (
           <View key={household.id} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <ThemedText style={styles.name}>{household.name}</ThemedText>
@@ -42,6 +44,7 @@ export default function SelectHousehold() {
           </View>
         ))}
         {error ? <ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText> : null}
+        <DeleteAccountAction />
         <SignOutAction />
       </View>
     </Screen>
@@ -50,7 +53,6 @@ export default function SelectHousehold() {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  title: { fontSize: 30, fontWeight: '700', lineHeight: 34 },
   card: { borderRadius: 8, borderWidth: 1, gap: 8, padding: 16 },
   name: { fontSize: 18, fontWeight: '600' },
 });

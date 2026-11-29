@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-rout
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '@/components/themed-controls';
-import { Screen } from '@/components/screen';
+import { Screen, type StackScreenLayout } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { EmojiText } from '@/components/emoji-text';
 import { visualStyles } from '@/components/visual-roles';
@@ -13,7 +13,7 @@ import { ApiError, api, type CatalogItem, type GetToken } from '@/lib/api';
 import { useTheme } from '@/hooks/use-theme';
 import { useCatalogContext } from './catalog-context';
 
-export function CatalogItemDetail() {
+export function CatalogItemDetail({ layout = 'tab-stack', itemRouteBase = '/(app)/(tabs)/catalog/item' }: { layout?: StackScreenLayout; itemRouteBase?: string } = {}) {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
   const router = useRouter();
   const navigation = useNavigation();
@@ -38,11 +38,11 @@ export function CatalogItemDetail() {
   const [removing, setRemoving] = useState(false);
   const editAction = useCallback(() => (
     <Pressable accessibilityRole="button" accessibilityLabel="Edit item" onPress={() => {
-      if (canNow('catalog.items.edit') && item) router.push(`/(app)/(tabs)/catalog/item/${item.id}/edit` as never);
+      if (canNow('catalog.items.edit') && item) router.push(`${itemRouteBase}/${item.id}/edit` as never);
     }} hitSlop={10}>
       <ThemedText themeColor="link" style={styles.headerAction}>Edit</ThemedText>
     </Pressable>
-  ), [canNow, item, router]);
+  ), [canNow, item, itemRouteBase, router]);
   useEffect(() => { latestGetToken.current = getToken; }, [getToken]);
   useLayoutEffect(() => {
     navigation.setOptions({ title: 'Item details', headerRight: !can('catalog.items.edit') || Platform.OS === 'ios' || !item || itemScope !== scope ? undefined : editAction });
@@ -112,9 +112,9 @@ export function CatalogItemDetail() {
     <>
     <Stack.Screen options={{ title: 'Item details' }} />
     {can('catalog.items.edit') && Platform.OS === 'ios' && itemScope === scope && item ? <Stack.Toolbar placement="right">
-      <Stack.Toolbar.Button accessibilityLabel="Edit item" hidesSharedBackground onPress={() => router.push(`/(app)/(tabs)/catalog/item/${item.id}/edit` as never)} tintColor={theme.link} variant="plain">Edit</Stack.Toolbar.Button>
+      <Stack.Toolbar.Button accessibilityLabel="Edit item" hidesSharedBackground onPress={() => router.push(`${itemRouteBase}/${item.id}/edit` as never)} tintColor={theme.link} variant="plain">Edit</Stack.Toolbar.Button>
     </Stack.Toolbar> : null}
-    <Screen layout="tab-stack" contentAlignment="top">
+    <Screen layout={layout} contentAlignment="top">
       <View style={styles.content}>
         {householdId && loading ? <ActivityIndicator accessibilityLabel="Loading catalog item" color={theme.activity} /> : null}
         {householdId && itemScope === scope && item?.household_id === householdId ? <>
