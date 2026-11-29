@@ -55,9 +55,11 @@ Both family iPhones received the verified app and embedded widget in place on
 November 29. No uninstall or app-data reset occurred.
 
 Initial launch was denied by iOS's developer verification gate on both phones,
-after Mac signature/profile verification passed. On-device Trust/Verify App and
-successful launch confirmation remain pending. Do not equate installation with
-launch or completed physical review.
+after Mac signature/profile verification passed. After Felipe completed on-device
+Trust/Verify App, the exact family app launched successfully on both phones via
+devicectl (exit 0 for each). The private release record now includes both launch
+receipts. Family API health passed again. This confirms installation and launch;
+a fresh full interaction review on the installed build remains separate.
 
 The earliest renewed profile expires **December 6, 2026 at 12:44 p.m. Arizona
 time**. Exact private device IDs, certificate details, artifact locations and
