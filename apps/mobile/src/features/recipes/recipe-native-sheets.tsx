@@ -19,11 +19,11 @@ import { recipeUnitChoices } from '@/features/catalog/recipe-unit-options';
 import { categoryEmojiValidationError } from '@/features/catalog/catalog-emoji-validation';
 import { useNativeSheetFlow } from '@/features/native-sheets/native-sheet-context';
 import { useTheme } from '@/hooks/use-theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, type CatalogItem, type CatalogUnits, type GetToken } from '@/lib/api';
 import { RecipeCover } from './recipe-cover';
 import { IngredientAmountInput } from './ingredient-amount-input';
 import { useCatalogContext } from '@/features/catalog/catalog-context';
-import { RecipeKeyboardSafeSheet } from './recipe-keyboard-safe-sheet';
 import { isValidRecipeAmount, type RecipeIngredientDraft, type RecipeDraft } from './recipe-form-utils';
 
 export type RecipeFoodChoice = {
@@ -251,20 +251,25 @@ export function RecipeCoverSheet({ draft, onChooseInitials, onChooseEmoji }: {
 
 export function RecipeEmojiSheet({ value, onUse, onClear }: { value: string; onUse: (emoji: string) => void; onClear: () => void }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [emoji, setEmoji] = useState(value);
   const error = emoji ? categoryEmojiValidationError(emoji) : null;
   const clear = () => { onClear(); router.dismiss(2); };
-  return <RecipeKeyboardSafeSheet testID="recipe-emoji-keyboard-area">
-    <View style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
+  // The native formSheet owns the frame. One scroll view owns keyboard insets;
+  // a flex-fill child inside a content-height wrapper can collapse on iOS.
+  return <ScrollView testID="recipe-emoji-scroll" style={[styles.nativeScroll, { backgroundColor: theme.elevatedSurface }]}
+    contentContainerStyle={[styles.nativeContent, { paddingBottom: insets.bottom + 16 }]}
+    automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
+    automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardShouldPersistTaps="handled"
+    keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
       <View style={styles.header}><AppBackButton accessibilityLabel="Back to recipe cover choices" onPress={() => router.back()} /><ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>Recipe emoji</ThemedText><Pressable accessibilityRole="button" onPress={() => router.back()} style={visualStyles.sheetAction}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>Cancel</ThemedText></Pressable></View>
       <View style={[styles.emojiPreview, { backgroundColor: theme.surfaceSelected }]}><EmojiText size={52}>{emoji || '🙂'}</EmojiText></View>
       <View style={styles.field}><ThemedText themeColor="textSecondary">Emoji</ThemedText><EmojiInput accessibilityLabel="Recipe emoji" autoCapitalize="none" autoCorrect={false} onChangeText={setEmoji} placeholder="Enter or paste one emoji" returnKeyType="done" value={emoji} /></View>
       <ThemedText themeColor="textSecondary">Enter or paste one emoji.</ThemedText>
       {error ? <ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText> : null}
       <View style={styles.actions}><Pressable accessibilityRole="button" onPress={clear} style={visualStyles.sheetAction}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>Clear</ThemedText></Pressable><Pressable accessibilityRole="button" onPress={() => router.back()} style={visualStyles.sheetAction}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>Cancel</ThemedText></Pressable><PrimaryButton disabled={!emoji.trim() || Boolean(error)} onPress={() => { onUse(emoji.trim()); router.dismiss(2); }} title="Use emoji" /></View>
-    </View>
-  </RecipeKeyboardSafeSheet>;
+  </ScrollView>;
 }
 
 const styles = StyleSheet.create({

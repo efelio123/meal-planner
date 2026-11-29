@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/expo';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAnimatedRef, useSharedValue } from 'react-native-reanimated';
 
@@ -22,7 +22,9 @@ import { recipeDraftFingerprint } from './recipe-draft-fingerprint';
 import { useRecipeLeaveGuard } from './recipe-leave-guard';
 import { RecipeSectionNameSheet, RecipeSectionsSheet } from './recipe-section-sheets';
 import { loadRecipeSections, orderedSectionIngredients, removeRecipeSection, reorderSectionIngredients, sectionedIngredientInputs, sectionIngredients, sectionsMatchSaved, type RecipeSectionDraft } from './recipe-sections';
-import { RecipeIngredientList, type RecipeDragLock } from './recipe-ingredient-list';
+import type { RecipeDragLock } from './recipe-ingredient-list';
+import { RecipeIngredientSections } from './recipe-ingredient-sections';
+import { transferIngredient, type IngredientTransfer } from './recipe-ingredient-transfer';
 import { moveIngredient, saveIngredientByKey } from './recipe-ingredient-order';
 import { useRecipeContext } from './recipe-context';
 import { RecipeCover } from './recipe-cover';
@@ -81,7 +83,7 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
   const targetSection = useRef<string | null>(null);
   const scrollRef = useAnimatedRef<ComponentRef<typeof ScrollView>>();
   const dragBlocked = useSharedValue<RecipeDragLock>({ owner: `${scope}:0`, blocked: false });
-  const dragSession = useRef<{ scope: string; generation: number; epoch: number } | null>(null);
+  const dragSession = useRef<{ scope: string; generation: number; epoch: number; key: string } | null>(null);
   const focused = useRef(true);
   const [dragging, setDragging] = useState(false);
   const [dragEpoch, setDragEpoch] = useState(0);
@@ -152,23 +154,32 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
     setIngredientsDirty(true);
     return true;
   }, []);
-  const startDrag = () => {
+  const startDrag = (key: string) => {
     if (!mounted.current || scopeRef.current !== scope || interactionRef.current !== interactionId) return;
     if (!focused.current || !editorLoaded || loading || saving || saveUnknown) { cancelDrag(); return; }
     if (dragSession.current) return;
-    dragSession.current = { scope, generation: requestGeneration.current, epoch: dragEpoch };
+    dragSession.current = { scope, generation: requestGeneration.current, epoch: dragEpoch, key };
     void dragGrabFeedback();
     setDragging(true);
     Keyboard.dismiss();
   };
-  const finishDrag = (keys: string[], completed: boolean, sectionKey: string | null = null) => {
+  const finishDrag = (keys: string[], completed: boolean, sectionKey: string | null = null, transfer?: IngredientTransfer | null) => {
     const session = dragSession.current;
     if (!session || session.scope !== scope || session.epoch !== dragEpoch || interactionRef.current !== interactionId) return;
     dragSession.current = null;
     dragBlocked.set({ owner: interactionRef.current, blocked: false });
     setDragging(false);
-    if (completed && mounted.current && focused.current && session.scope === scopeRef.current && session.generation === requestGeneration.current) {
-      changeIngredients((current) => reorderSectionIngredients(current, sectionKey, keys));
+    if (completed && canNow(permission) && mounted.current && focused.current && session.scope === scopeRef.current && session.generation === requestGeneration.current
+      && (!transfer || (transfer.key === session.key && transfer.sourceSectionKey === sectionKey && (transfer.target || transfer.overSource)))) {
+      const changed = changeIngredients((current) => transfer?.target
+        ? transferIngredient(current, sectionsRef.current, transfer)
+        : reorderSectionIngredients(current, sectionKey, keys));
+      if (changed && transfer?.target) {
+        const name = sectionsRef.current.find((section) => section.key === transfer.target!.sectionKey)?.name ?? 'Other ingredients';
+        const item = ingredientsRef.current.find((ingredient) => ingredient.key === session.key);
+        AccessibilityInfo.announceForAccessibility(`${item?.catalogItemName ?? 'Ingredient'} moved to ${name}`);
+      }
+      if (!changed) setDragEpoch((current) => current + 1);
     } else {
       setDragEpoch((current) => current + 1);
     }
@@ -654,29 +665,19 @@ export function RecipeEditorScreen({ routeBase = 'recipes' }: { routeBase?: 'rec
                 </View>
               </View>
               {importNotice ? <ThemedText accessibilityLiveRegion="polite" themeColor="link">{importNotice}</ThemedText> : null}
-              {[...sections, { key: null, name: sections.length ? 'Other ingredients' : '' }].map((group) => {
-                const rows = sectionIngredients(ingredients, group.key);
-                return <View key={group.key ?? 'unassigned'} style={{ gap: 10 }}>
-                  {group.name ? <View style={styles.sectionHeadingRow}>
-                    <ThemedText accessibilityRole="header" style={[visualStyles.sectionTitle, styles.sectionHeadingText]}>{group.name}</ThemedText>
-                    {group.key !== null ? <Pressable accessibilityRole="button" accessibilityLabel={`Add ingredient to ${group.name}`} disabled={!editable} onPress={() => openIngredientSearch(group.key)} style={styles.headingAction}>
-                      <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'plus', android: 'add', web: 'add' }} size={21} tintColor={editable ? theme.link : theme.textSecondary} />
-                    </Pressable> : null}
-                  </View> : null}
-                  {rows.length > 0 ? <RecipeIngredientList
-                    key={`${scope}:${dragEpoch}:${group.key}`} ingredients={rows} enabled={sortableEnabled} busy={dragging}
-                    scrollRef={scrollRef} dragBlocked={dragBlocked} interactionId={interactionId} onStart={startDrag} onFinish={(keys, completed) => finishDrag(keys, completed, group.key)}
-                    onEdit={(ingredient) => startIngredient({ id: ingredient.catalogItemId, name: ingredient.catalogItemName, categoryEmoji: ingredient.categoryEmoji }, ingredient)}
-                    onRemove={(key) => { if (!dragInProgress()) changeIngredients((current) => current.some((item) => item.key === key) ? current.filter((item) => item.key !== key) : current); }}
-                    onMove={(key, direction) => {
-                      if (!sortableEnabled || dragInProgress()) return null;
-                      const current = sectionIngredients(ingredientsRef.current, group.key);
-                      const next = moveIngredient(current, key, direction); if (next === current) return null;
-                      changeIngredients((items) => reorderSectionIngredients(items, group.key, next.map((item) => item.key)));
-                      return next.findIndex((item) => item.key === key) + 1;
-                    }} /> : <ThemedText themeColor="textSecondary">{sections.length ? 'No ingredients in this section yet.' : 'Add at least one Food Catalog item to save this recipe.'}</ThemedText>}
-                </View>;
-              })}
+              <RecipeIngredientSections key={`${scope}:${dragEpoch}`} ingredients={ingredients} sections={sections}
+                enabled={sortableEnabled} busy={dragging} scrollRef={scrollRef} dragBlocked={dragBlocked} interactionId={interactionId}
+                onStart={startDrag} onFinish={finishDrag}
+                onAdd={(sectionKey) => { void openIngredientSearch(sectionKey); }}
+                onEdit={(ingredient) => startIngredient({ id: ingredient.catalogItemId, name: ingredient.catalogItemName, categoryEmoji: ingredient.categoryEmoji }, ingredient)}
+                onRemove={(key) => { if (!dragInProgress()) changeIngredients((current) => current.some((item) => item.key === key) ? current.filter((item) => item.key !== key) : current); }}
+                onMove={(key, direction, sectionKey) => {
+                  if (!sortableEnabled || dragInProgress()) return null;
+                  const current = sectionIngredients(ingredientsRef.current, sectionKey);
+                  const next = moveIngredient(current, key, direction); if (next === current) return null;
+                  changeIngredients((items) => reorderSectionIngredients(items, sectionKey, next.map((item) => item.key)));
+                  return next.findIndex((item) => item.key === key) + 1;
+                }} />
               {error === 'Add at least one Food Catalog ingredient.' ? <ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText> : null}
               <Pressable accessibilityRole="button" disabled={!editable} onPress={() => void openIngredientSearch()} style={styles.inlineAction}>
                 <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'plus', android: 'add', web: 'add' }} size={21} tintColor={theme.link} />

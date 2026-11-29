@@ -36,7 +36,7 @@ async function loadChoices(getToken: GetToken, householdId: string, kind: Catalo
   return (await api.catalogUnits(getToken, householdId)).shopping_units.household.map((unit) => ({ id: unit.id!, name: unit.label, created_at: '', updated_at: '' }));
 }
 
-export function CatalogChoiceManagement({ layout, routeBase = 'catalog', catalogRouteBase }: { layout: StackScreenLayout; routeBase?: 'catalog' | 'recipes' | 'shopping' | 'plan'; catalogRouteBase?: string }) {
+export function CatalogChoiceManagement({ layout, routeBase = 'catalog', recipeRouteBase, catalogRouteBase }: { layout: StackScreenLayout; routeBase?: 'catalog' | 'recipes' | 'shopping' | 'plan'; recipeRouteBase?: 'recipes' | 'plan'; catalogRouteBase?: string }) {
   const params = useLocalSearchParams<{ kind: string; itemType?: string; shoppingTarget?: string; shoppingCatalogItemId?: string }>();
   const kind = isKind(params.kind) ? params.kind : null;
   const itemType = params.itemType === 'food' || params.itemType === 'household' ? params.itemType : undefined;
@@ -89,7 +89,7 @@ export function CatalogChoiceManagement({ layout, routeBase = 'catalog', catalog
   }, [refreshChoices, revision]);
 
   const title = kind === 'category' ? 'Categories' : kind === 'store' ? 'Stores' : 'Shopping units';
-  const base = catalogRouteBase ? `${catalogRouteBase}/choices` : routeBase === 'recipes' ? 'recipes/catalog-choices' : routeBase === 'shopping' ? 'shopping/choices' : routeBase === 'plan' ? 'plan/shopping-choices' : 'catalog/choices';
+  const base = catalogRouteBase ? `${catalogRouteBase}/choices` : recipeRouteBase ? `${recipeRouteBase}/catalog-choices` : routeBase === 'recipes' ? 'recipes/catalog-choices' : routeBase === 'shopping' ? 'shopping/choices' : routeBase === 'plan' ? 'plan/shopping-choices' : 'catalog/choices';
   const routeQuery = [
     itemType ? `itemType=${encodeURIComponent(itemType)}` : null,
     params.shoppingTarget === 'details' ? 'shoppingTarget=details' : null,

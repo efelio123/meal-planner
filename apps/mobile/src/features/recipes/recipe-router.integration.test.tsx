@@ -7,13 +7,20 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform, StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet } from 'react-native';
 
 import { dragGrabFeedback } from '@/lib/haptics';
 import { api, type CatalogItem, type CatalogUnits, type Me, type Recipe } from '@/lib/api';
 
 jest.mock('@/lib/haptics', () => ({ dragGrabFeedback: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('react-native-sortables', () => jest.requireActual('./testing/sortables-mock'));
+jest.mock('react-native-gesture-handler', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const actual = jest.requireActual('react-native-gesture-handler');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ...actual, useManualGesture: (config: unknown) => config, GestureStateManager: { fail: jest.fn() },
+    GestureDetector: ({ gesture, children }: { gesture: unknown; children: React.ReactNode }) => React.createElement(View, { testID: 'recipe-touch-observer', ...{ gesture } }, children) };
+});
 jest.setTimeout(30000);
 
 jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets/src/mock'), scheduleOnRN: (callback: (...args: unknown[]) => void, ...args: unknown[]) => callback(...args) }));
@@ -239,6 +246,45 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalled());
     expect(mockedApi.updateRecipe.mock.calls[0][3]).not.toHaveProperty('ingredients');
+  });
+
+  it.each((['released', 'cancelled'] as const).flatMap((ending) => [
+    { ending, sourceName: 'Chicken', targetName: 'Sauce', sourceIndex: 0, targetIndex: 1 },
+    { ending, sourceName: 'Sauce', targetName: 'Chicken', sourceIndex: 1, targetIndex: 0 },
+  ]))('persists only a confirmed $ending drag from $sourceName to $targetName', async ({ ending, sourceName, targetName, sourceIndex, targetIndex }) => {
+    const saved = recipe({
+      ingredient_sections: [{ id: 'a', name: 'Chicken', position: 0 }, { id: 'b', name: 'Sauce', position: 1 }],
+      ingredients: [{ ...recipe().ingredients![0], section_position: 0, note: 'for chicken' }, { ...recipe().ingredients![0], id: 'second', section_position: 1, position: 1, note: 'for sauce' }],
+    });
+    mockedApi.recipe.mockResolvedValue({ recipe: saved });
+    const confirmed = ending === 'released' ? recipe({ ...saved, edit_revision: 2, ingredients: [
+      { ...saved.ingredients![targetIndex], position: 0 }, { ...saved.ingredients![sourceIndex], section_position: targetIndex, position: 1 },
+    ] }) : recipe({ ...saved, edit_revision: 2 });
+    mockedApi.updateRecipe.mockResolvedValue({ recipe: confirmed });
+    await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await screen.findByText('Plan'); await act(async () => router.navigate('/recipes/recipe-1/edit'));
+    await screen.findByText('Note: for chicken');
+    const zones = screen.getAllByTestId(/^ingredient-section-/u);
+    const source = zones.find((zone) => within(zone).queryByRole('header', { name: sourceName }))!;
+    const destination = zones.find((zone) => within(zone).queryByRole('header', { name: targetName }))!;
+    const grid = within(source).getByTestId('recipe-sortable-grid');
+    const observer = within(source).getByTestId('recipe-touch-observer').props.gesture;
+    const key = grid.props.data[0].key;
+    await act(async () => { observer.onTouchesDown(); grid.props.onDragStart({ key }); });
+    await act(async () => { destination.props.onItemEnter(); });
+    await act(async () => {
+      if (ending === 'released') { observer.onTouchesUp({ handlerTag: 1 }); observer.onTouchesCancel(); }
+      else { observer.onTouchesCancel(); observer.onTouchesUp({ handlerTag: 1 }); }
+      grid.props.onActiveItemDropped({ key, indexToKey: [key] });
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' }).props.accessibilityState.disabled).toBe(false));
+    const currentSauce = screen.getAllByTestId(/^ingredient-section-/u).find((zone) => within(zone).queryByRole('header', { name: targetName }))!;
+    expect(within(currentSauce).getByTestId('recipe-sortable-grid').props.data.map((item: { note: string }) => item.note)).toEqual(ending === 'released' ? [saved.ingredients![targetIndex].note, saved.ingredients![sourceIndex].note] : [saved.ingredients![targetIndex].note]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockedApi.updateRecipe).toHaveBeenCalledTimes(1));
+    const payload = mockedApi.updateRecipe.mock.calls[0][3];
+    if (ending === 'released') expect(payload.ingredients?.map((item) => [item.note, item.section_position])).toEqual([[saved.ingredients![targetIndex].note, targetIndex], [saved.ingredients![sourceIndex].note, targetIndex]]);
+    else expect(payload).not.toHaveProperty('ingredients');
   });
 
   it('ignores a delayed drop from a recipe that has been left and keeps the next draft editable', async () => {
@@ -595,13 +641,13 @@ describe('Recipes through the actual Expo Router', () => {
     expect(mockedApi.createRecipe).not.toHaveBeenCalled();
   });
 
-  it('keeps Done and Create Food item actions responsive in the ingredient search sheet', async () => {
+  it.each(['recipes', 'plan'] as const)('keeps Done and nested Catalog creation responsive from %s', async (origin) => {
     mockedApi.catalogStores.mockResolvedValue({ stores: Array.from({ length: 7 }, (_, index) => ({ id: `store-${index}`, name: `Store ${index}`, created_at: '', updated_at: '' })) });
     mockedApi.catalogCategories.mockResolvedValue({ categories: Array.from({ length: 7 }, (_, index) => ({ id: `category-${index}`, name: `Category ${index}`, item_type: 'food' as const, emoji: null, active_item_count: 0, created_at: '', updated_at: '' })) });
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await rendered;
     await screen.findByText('Plan');
-    await act(async () => { router.navigate('/recipes/create'); });
+    await act(async () => { router.navigate((origin === 'plan' ? '/plan/recipe-create' : '/recipes/create') as never); });
     await screen.findByRole('button', { name: 'Add ingredient' });
     await fireEvent.changeText(screen.getByLabelText('Recipe name'), 'Celery Soup');
 
@@ -616,7 +662,7 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent(screen.getByLabelText('Search Food Catalog'), 'focus');
     await fireEvent.changeText(screen.getByLabelText('Search Food Catalog'), '  Celery & 🥬 + stems?  ');
     await fireEvent.press(screen.getByText('Create Food item in Catalog'));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-food'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`));
     expect((await screen.findByLabelText('Item name')).props.value).toBe('Celery & 🥬 + stems?');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create & use ingredient' }).props.accessibilityState?.disabled).toBe(false));
     expect(screen.queryByRole('radio', { name: 'Household' })).toBeNull();
@@ -631,57 +677,57 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Cup' }));
     await fireEvent.changeText(screen.getByLabelText('Item name'), 'QA Celery');
     await fireEvent.press(screen.getByRole('button', { name: 'Category: Not selected' }));
-    expect(rendered.getPathname()).toBe('/recipes/sheet/choice');
+    expect(rendered.getPathname()).toBe(`/${origin}/sheet/choice`);
     await fireEvent.changeText(screen.getByLabelText('Search Category'), '  Vegetables  ');
     await fireEvent.press(screen.getByRole('button', { name: 'Create category' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-choices/category/create'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/category/create`));
     const category = { id: 'category-celery', name: 'Vegetables', item_type: 'food' as const, emoji: null, active_item_count: 0, created_at: '', updated_at: '' };
     mockedApi.createCatalogCategory.mockResolvedValue({ category });
     mockedApi.catalogCategories.mockResolvedValue({ categories: [category] });
     expect(screen.getByLabelText('category name').props.value).toBe('Vegetables');
     await fireEvent.press(screen.getByRole('button', { name: 'Create' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-food'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`));
     expect(await screen.findByDisplayValue('QA Celery')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Category: Vegetables' })).toBeTruthy());
     await fireEvent.press(screen.getByRole('button', { name: 'Preferred store (optional): Not selected' }));
-    expect(rendered.getPathname()).toBe('/recipes/sheet/choice');
+    expect(rendered.getPathname()).toBe(`/${origin}/sheet/choice`);
     await fireEvent.press(screen.getByRole('button', { name: 'Manage stores' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-choices/store'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/store`));
     await act(async () => { router.back(); });
-    expect(rendered.getPathname()).toBe('/recipes/catalog-food');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`);
     expect(screen.getByDisplayValue('QA Celery')).toBeTruthy();
     const store = { id: 'store-new', name: 'Test store', created_at: '', updated_at: '' };
     mockedApi.createCatalogStore.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ store });
     await fireEvent.press(screen.getByRole('button', { name: 'Preferred store (optional): Not selected' }));
     await fireEvent.changeText(screen.getByLabelText('Search Preferred store (optional)'), `  ${store.name}  `);
     await fireEvent.press(screen.getByRole('button', { name: 'Create store' }));
-    expect(rendered.getPathname()).toBe('/recipes/catalog-choices/store/create');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/store/create`);
     expect((await screen.findByLabelText('store name')).props.value).toBe(store.name);
     await fireEvent.press(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText('We couldn’t save this choice. Please try again.')).toBeTruthy();
-    expect(rendered.getPathname()).toBe('/recipes/catalog-choices/store/create');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/store/create`);
     expect(screen.getByDisplayValue(store.name)).toBeTruthy();
     mockedApi.catalogStores.mockResolvedValue({ stores: [store] });
     await fireEvent.press(screen.getByRole('button', { name: 'Create' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-food'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`));
     expect(await screen.findByRole('button', { name: `Preferred store (optional): ${store.name}` })).toBeTruthy();
 
     const unit = { id: 'unit-new', name: 'Test package', created_at: '', updated_at: '' };
     mockedApi.createCatalogShoppingUnit.mockResolvedValueOnce({ unit });
     await fireEvent.press(screen.getByRole('button', { name: 'Typical shopping unit (optional): Not selected' }));
-    expect(rendered.getPathname()).toBe('/recipes/sheet/choice');
+    expect(rendered.getPathname()).toBe(`/${origin}/sheet/choice`);
     await fireEvent.press(screen.getByRole('button', { name: 'Manage shopping units' }));
-    expect(rendered.getPathname()).toBe('/recipes/catalog-choices/shopping-unit');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/shopping-unit`);
     await act(async () => { router.back(); });
-    expect(rendered.getPathname()).toBe('/recipes/catalog-food');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`);
     await fireEvent.press(screen.getByRole('button', { name: 'Typical shopping unit (optional): Not selected' }));
     await fireEvent.changeText(screen.getByLabelText('Search Typical shopping unit (optional)'), `  ${unit.name}  `);
     await fireEvent.press(screen.getByRole('button', { name: 'Create shopping unit' }));
-    expect(rendered.getPathname()).toBe('/recipes/catalog-choices/shopping-unit/create');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/shopping-unit/create`);
     expect((await screen.findByLabelText('shopping unit name')).props.value).toBe(unit.name);
     mockedApi.catalogUnits.mockResolvedValue({ ...units, shopping_units: { built_in: [], household: [{ id: unit.id, label: unit.name }] } });
     await fireEvent.press(screen.getByRole('button', { name: 'Create' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe('/recipes/catalog-food'));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`));
     expect(await screen.findByRole('button', { name: `Typical shopping unit (optional): Household · ${unit.name}` })).toBeTruthy();
     expect(screen.getByDisplayValue('QA Celery')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create & use ingredient' }).props.accessibilityState?.disabled).toBe(false));
@@ -700,11 +746,11 @@ describe('Recipes through the actual Expo Router', () => {
     expect(screen.getByDisplayValue('Celery Soup')).toBeTruthy();
   });
 
-  it.each([
-    { kind: 'store', field: 'Preferred store (optional): Not selected', manage: 'Manage stores', input: 'store name', original: 'Corner Market' },
-    { kind: 'shopping-unit', field: 'Typical shopping unit (optional): Not selected', manage: 'Manage shopping units', input: 'shopping unit name', original: 'Family pack' },
-    { kind: 'category', field: 'Category: Not selected', manage: 'Manage categories', input: 'category name', original: 'Vegetables' },
-  ])('loads and updates an existing $kind through the recipe ingredient manager', async ({ kind, field, manage, input, original }) => {
+  it.each((['recipes', 'plan'] as const).flatMap((origin) => [
+    { origin, kind: 'store', field: 'Preferred store (optional): Not selected', manage: 'Manage stores', input: 'store name', original: 'Corner Market' },
+    { origin, kind: 'shopping-unit', field: 'Typical shopping unit (optional): Not selected', manage: 'Manage shopping units', input: 'shopping unit name', original: 'Family pack' },
+    { origin, kind: 'category', field: 'Category: Not selected', manage: 'Manage categories', input: 'category name', original: 'Vegetables' },
+  ]))('loads and updates an existing $kind from $origin', async ({ origin, kind, field, manage, input, original }) => {
     const choice = { id: 'choice-existing', name: original, created_at: '', updated_at: '' };
     const category = { ...choice, item_type: 'food' as const, emoji: null, active_item_count: 0 };
     const renamed = `${original} updated`;
@@ -729,7 +775,7 @@ describe('Recipes through the actual Expo Router', () => {
     }
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await screen.findByText('Plan');
-    await act(async () => { router.navigate('/recipes/create'); });
+    await act(async () => { router.navigate((origin === 'plan' ? '/plan/recipe-create' : '/recipes/create') as never); });
     await fireEvent.changeText(await screen.findByLabelText('Recipe name'), 'Unsaved family recipe');
     await fireEvent.press(screen.getByRole('button', { name: 'Add ingredient' }));
     await fireEvent.press(await screen.findByText('Create Food item in Catalog'));
@@ -737,12 +783,12 @@ describe('Recipes through the actual Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: field }));
     await fireEvent.press(screen.getByRole('button', { name: manage }));
     await fireEvent.press(await screen.findByText(original));
-    expect(rendered.getPathname()).toBe(`/recipes/catalog-choices/${kind}/${choice.id}`);
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/${kind}/${choice.id}`);
     await waitFor(() => expect(screen.getByLabelText(input).props.value).toBe(original));
     expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText(input), renamed);
     await fireEvent.press(screen.getByRole('button', { name: kind === 'category' ? 'Save category' : 'Save changes' }));
-    await waitFor(() => expect(rendered.getPathname()).toBe(`/recipes/catalog-choices/${kind}`));
+    await waitFor(() => expect(rendered.getPathname()).toBe(`/${origin}/catalog-choices/${kind}`));
     expect(await screen.findByText(renamed)).toBeTruthy();
     const update = kind === 'store' ? mockedApi.updateCatalogStore
       : kind === 'shopping-unit' ? mockedApi.updateCatalogShoppingUnit : mockedApi.updateCatalogCategory;
@@ -752,10 +798,10 @@ describe('Recipes through the actual Expo Router', () => {
     expect(mockedApi.createCatalogShoppingUnit).not.toHaveBeenCalled();
     expect(mockedApi.createCatalogCategory).not.toHaveBeenCalled();
     await act(async () => { router.back(); });
-    expect(rendered.getPathname()).toBe('/recipes/catalog-food');
+    expect(rendered.getPathname()).toBe(`/${origin}/catalog-food`);
     expect(screen.getByDisplayValue('Unsaved Food item')).toBeTruthy();
     await act(async () => { router.back(); });
-    expect(rendered.getPathname()).toBe('/recipes/create');
+    expect(rendered.getPathname()).toBe(origin === 'plan' ? '/plan/recipe-create' : '/recipes/create');
     expect(screen.getByDisplayValue('Unsaved family recipe')).toBeTruthy();
     expect(mockedApi.createRecipe).not.toHaveBeenCalled();
   });
@@ -797,26 +843,64 @@ describe('Recipes through the actual Expo Router', () => {
     expect(mockedApi.createCatalogItem).not.toHaveBeenCalled();
   });
 
-  it('keeps the emoji-entry fields and actions reachable in its scrollable keyboard-safe sheet', async () => {
+  it.each(['/recipes/create', '/plan/recipe-create', '/recipes/recipe-1/edit'])('keeps emoji entry and its draft reachable from %s', async (path) => {
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
     await rendered;
     await screen.findByText('Plan');
-    await act(async () => { router.navigate('/recipes/create'); });
+    await act(async () => { router.navigate(path as never); });
+    const origin = path.startsWith('/plan') ? '/plan' : '/recipes';
     await screen.findByRole('button', { name: 'Change cover' });
     await fireEvent.press(screen.getByRole('button', { name: 'Change cover' }));
-    expect(rendered.getPathname()).toBe('/recipes/sheet/cover');
+    expect(rendered.getPathname()).toBe(`${origin}/sheet/cover`);
     await fireEvent.press(screen.getByText('Use emoji'));
-    expect(rendered.getPathname()).toBe('/recipes/sheet/emoji');
+    expect(rendered.getPathname()).toBe(`${origin}/sheet/emoji`);
 
-    const keyboardArea = screen.getByTestId('recipe-emoji-keyboard-area');
-    const sheetScroll = screen.getByTestId('recipe-emoji-keyboard-area-scroll');
-    expect(keyboardArea.props.pointerEvents).toBe('box-none');
+    const sheetScroll = screen.getByTestId('recipe-emoji-scroll');
+    expect(screen.queryByTestId('recipe-emoji-keyboard-area')).toBeNull();
     expect(sheetScroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(sheetScroll.props.keyboardDismissMode).toBe(Platform.OS === 'ios' ? 'interactive' : 'on-drag');
-    expect(StyleSheet.flatten(sheetScroll.props.style).flexGrow).toBe(0);
+    expect(StyleSheet.flatten(sheetScroll.props.style).flex).toBe(1);
     await fireEvent(screen.getByLabelText('Recipe emoji'), 'focus');
     expect(screen.getByRole('button', { name: 'Use emoji' })).toBeTruthy();
     expect(screen.getAllByText('Cancel').length).toBeGreaterThan(0);
+    await fireEvent.changeText(screen.getByLabelText('Recipe emoji'), 'not an emoji');
+    expect(screen.getByRole('button', { name: 'Use emoji' }).props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Recipe emoji'), '👩‍🍳');
+    await fireEvent.press(screen.getByRole('button', { name: 'Use emoji' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe(path));
+    await fireEvent.press(screen.getByRole('button', { name: 'Change cover' }));
+    await fireEvent.press(screen.getByText('Use emoji'));
+    expect(screen.getByLabelText('Recipe emoji').props.value).toBe('👩‍🍳');
+    await fireEvent.changeText(screen.getByLabelText('Recipe emoji'), '🍲');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to recipe cover choices' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done choosing recipe cover' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Change cover' }));
+    await fireEvent.press(screen.getByText('Use emoji'));
+    expect(screen.getByLabelText('Recipe emoji').props.value).toBe('👩‍🍳');
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe(path));
+    await fireEvent.press(screen.getByRole('button', { name: 'Change cover' }));
+    await fireEvent.press(screen.getByText('Use emoji'));
+    expect(screen.getByLabelText('Recipe emoji').props.value).toBe('');
+    expect(mockedApi.createRecipe).not.toHaveBeenCalled(); expect(mockedApi.updateRecipe).not.toHaveBeenCalled();
+  });
+
+  it.each(['/recipes/create', '/plan/recipe-create', '/recipes/recipe-1/edit'])('keeps the original multiline direction input without a keyboard Save action from %s', async (path) => {
+    await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await screen.findByText('Plan'); await act(async () => { router.navigate(path as never); });
+    await screen.findByLabelText('Recipe name');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a step' }));
+    const input = screen.getByLabelText('Direction step 1');
+    expect(input.props.multiline).toBe(true);
+    await fireEvent(input, 'focus');
+    await fireEvent.changeText(input, 'Stir slowly.\nThen simmer.');
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 500, height: 300, width: 400, screenX: 0 } }); });
+    expect(screen.queryByTestId('direction-keyboard-actions')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save direction step' })).toBeNull();
+    await fireEvent(input, 'blur');
+    expect(screen.getByLabelText('Direction step 1').props.value).toBe('Stir slowly.\nThen simmer.');
+    expect(mockedApi.createRecipe).not.toHaveBeenCalled(); expect(mockedApi.updateRecipe).not.toHaveBeenCalled();
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
   });
 
   it('keeps the main recipe form in the shared scrollable screen while editing fields', async () => {

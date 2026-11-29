@@ -33,7 +33,7 @@ const emptyForm: FormState = { name: '', itemType: 'food', categoryId: '', shopp
 function byName(choices: { id: string; name: string }[]) { return choices.map((choice) => ({ id: choice.id, label: choice.name })); }
 function unitId(choice: CatalogShoppingUnit) { return choice.id ? `custom:${choice.id}` : `built-in:${choice.code}`; }
 
-export function CatalogItemForm({ layout, recipeIngredientMode = false, shoppingOriginMode = false, shoppingRouteBase = 'shopping', recipeUnitSheetRoute, catalogRouteBase }: { layout: StackScreenLayout; recipeIngredientMode?: boolean; shoppingOriginMode?: boolean; shoppingRouteBase?: 'shopping' | 'plan'; recipeUnitSheetRoute?: string; catalogRouteBase?: string }) {
+export function CatalogItemForm({ layout, recipeIngredientMode = false, recipeRouteBase = 'recipes', shoppingOriginMode = false, shoppingRouteBase = 'shopping', recipeUnitSheetRoute, catalogRouteBase }: { layout: StackScreenLayout; recipeIngredientMode?: boolean; recipeRouteBase?: 'recipes' | 'plan'; shoppingOriginMode?: boolean; shoppingRouteBase?: 'shopping' | 'plan'; recipeUnitSheetRoute?: string; catalogRouteBase?: string }) {
   const { getToken, selectedHousehold } = useHouseholdState();
   const theme = useTheme();
   const { sessionId, userId } = useAuth();
@@ -177,11 +177,11 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
   const selectedStore = storeChoices.find((choice) => choice.id === form.storeId)?.label ?? '';
   const selectedUnit = shoppingChoices.find((choice) => choice.id === form.shoppingUnitId)?.label ?? '';
   const selectedRecipeUnit = recipeChoices.find((choice) => choice.id === form.recipeUnitCode)?.label ?? '';
-  const choiceSheetRoute = catalogRouteBase ? `/${catalogRouteBase}/sheet/choice` : recipeIngredientMode ? '/recipes/sheet/choice'
+  const choiceSheetRoute = catalogRouteBase ? `/${catalogRouteBase}/sheet/choice` : recipeIngredientMode ? `/${recipeRouteBase}/sheet/choice`
     : shoppingOriginMode ? (shoppingRouteBase === 'plan' ? '/plan/sheet/shopping-choice' : '/shopping/sheet/choice') : '/catalog/sheet/choice';
   const routeToChoices = (kind: CatalogChoiceKind, mode: 'create' | 'manage', query = '') => {
     const suffix = mode === 'create' ? '/create' : '';
-    const base = catalogRouteBase ? `/(app)/(tabs)/${catalogRouteBase}/choices` : recipeIngredientMode ? '/(app)/(tabs)/recipes/catalog-choices'
+    const base = catalogRouteBase ? `/(app)/(tabs)/${catalogRouteBase}/choices` : recipeIngredientMode ? `/(app)/(tabs)/${recipeRouteBase}/catalog-choices`
       : shoppingOriginMode ? (shoppingRouteBase === 'plan' ? '/(app)/(tabs)/plan/shopping-choices' : '/(app)/(tabs)/shopping/choices') : '/(app)/(tabs)/catalog/choices';
     const destination = { pathname: `${base}/${kind}${suffix}`, params: {
       ...(kind === 'category' ? { itemType: form.itemType } : {}),
