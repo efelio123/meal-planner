@@ -126,3 +126,12 @@ the affected drag/section component suite (**13/13 passing**), typecheck and
 changed-file lint (both passing). Whitespace check passed. Expo remains running
 and the local API health check returns ok. No new signed build, database tests,
 native layout/gesture acceptance or family phone deployment is claimed.
+
+## November 29 acceptance and family delivery
+
+Felipe accepted the final behavior in local Expo: "Looks great." The directions
+keyboard Save action remains reverted. The release source, native validation,
+phone installation/launch status and GitHub checkpoint gates are recorded in
+[the family release record](family-recipe-release-20261129.md). Its phone-delivery
+section supersedes earlier pending local-Expo acceptance notes; it does not claim
+that local Expo testing proves the newly installed native build's interactions.
