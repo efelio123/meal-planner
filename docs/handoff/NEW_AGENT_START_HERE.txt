@@ -1,0 +1,12 @@
+I am transferring Meal Planner to this agent/model. Before changing anything, read:
+
+1. AGENTS.md and apps/mobile/AGENTS.md.
+2. docs/handoff/PROJECT_HANDOFF_2026-12-15.md in full.
+3. docs/handoff/ORIGINAL_BATCHED_FEEDBACK.md, docs/handoff/DOCUMENT_INDEX.md, the consumer plan current-priority override and linked current QA.
+4. The separately attached PRIVATE operations companion. Do not commit or publish it. If unavailable, say so explicitly.
+
+The handoff is on codex/project-handoff-20261215, based on f6e94fe. Do not assume main or the old Documents/Android worktree has the latest app. Review the actual repository and mutable operational state read-only as appropriate.
+
+Then summarize what you learned to me: product purpose; current code/branches/PR/CI; actual phone source versus family API/schema; completed/accepted versus untested and deferred work; website/demo/support/hosting decisions; signing status/expiry; safety/approval/cost boundaries; and the first three proposed next actions. Clearly identify unavailable information and facts you did not personally verify.
+
+Do not just acknowledge reading. Give me a concise status table plus enough explanation that I can confirm there are no misunderstandings. Ask whether that understanding and next-step order match my intent before implementation. This transfer is not authorization to merge, migrate, renew/install devices, delete backups, send email, provision cloud services or publish the website.

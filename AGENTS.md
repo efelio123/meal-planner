@@ -3,6 +3,18 @@
 This file records Felipe's standing preferences for AI-assisted work in the
 Meal Planner repository. Update it whenever a new preference is agreed.
 
+## Agent transfer checkpoint — December 15, 2026
+
+When taking over this project, first read
+`docs/handoff/PROJECT_HANDOFF_2026-12-15.md`, its feedback/index and the separately
+supplied private operations companion. Felipe requests that the receiving agent
+summarize what it learned, including code-versus-deployment boundaries, completed
+and pending work, CI/operational status and proposed next steps, before making
+changes. Disclose missing access or uncertain facts rather than claiming a
+complete transfer. This is a handoff instruction, not permission to implement or
+deploy the backlog. The dated handoff supplements, rather than replaces, the
+standing agreement and consumer plan.
+
 For product scope and the long-term roadmap, read
 `docs/CONSUMER_APP_PLAN.md`. It is tracked in this repository. Update it when
 a material product or technical decision changes.

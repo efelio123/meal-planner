@@ -1,6 +1,21 @@
 # Consumer Meal-Planning App: Product and Delivery Plan
 
-Last updated: November 27, 2026
+Last updated: December 15, 2026
+
+## Agent-transfer checkpoint — December 15, 2026
+
+The consolidated current-state record is
+[the project handoff](handoff/PROJECT_HANDOFF_2026-12-15.md), with original user
+feedback, a complete durable-document index and receiving-agent readback prompt.
+The accumulated source is saved in open draft PR #18 and is not merged to main;
+its Mobile/API CI gates remain unresolved. The isolated accepted family phone
+source is `8064bdc`, renewed and successfully launched on both iPhones December 7;
+its profiles expired December 14 at 4:57 p.m. Arizona time. The Mac API/database
+remains the private `widget_devices` family release, healthy at this read-only
+check. No renewal, migration, deployment or public publication was performed for
+this handoff. The November 13 production-hardening deferral below still applies.
+Earlier dated "pending" and starting-point paragraphs retain their historical
+scope; they must not override this later delivery record.
 
 ## Current priority and scope — November 13, 2026
 
