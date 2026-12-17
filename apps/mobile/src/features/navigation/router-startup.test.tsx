@@ -213,6 +213,7 @@ jest.mock('@/lib/api', () => ({
     createCatalogCategory: jest.fn(),
     updateCatalogCategory: jest.fn(),
     deleteCatalogCategory: jest.fn(),
+    createStoreSection: jest.fn(),
     createCatalogStore: jest.fn(),
     updateCatalogStore: jest.fn(),
     deleteCatalogStore: jest.fn(),
@@ -799,7 +800,7 @@ describe('signed-in startup routing', () => {
     await screen.findByText('3');
     expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     await fireEvent.press(screen.getByRole('button', { name: 'Store: All stores' }));
-    await screen.findByRole('button', { name: 'No store' });
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'No store' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close Store choices' }));
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
     expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
@@ -808,6 +809,28 @@ describe('signed-in startup routing', () => {
     await waitFor(() => expect(rendered.getPathname()).toBe('/shopping'));
     expect(screen.getByLabelText('Search or add an item').props.value).toBe('mi');
     expect(screen.getByRole('button', { name: 'Sort: Name A–Z' })).toBeTruthy();
+  });
+
+  it('applies WinCo plus unassigned rows together, retaining both groups after cancelling a filter change', async () => {
+    const rows = [
+      shoppingRow({ id: 'carrots', name: 'Carrots', store_section_id: 'p', store_section_name: 'Produce' }),
+      shoppingRow({ id: 'broccoli', name: 'Broccoli', store_id: 'w', store_name: 'WinCo', store_section_id: 'p', store_section_name: 'Produce' }),
+      shoppingRow({ id: 'bread', name: 'Bread', store_id: 'c', store_name: 'Costco' }),
+    ];
+    jest.mocked(api.shoppingList).mockResolvedValue({ shopping_list: { ...shoppingListResponse().shopping_list, items: rows } });
+    await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Store: All stores' }));
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'WinCo' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'No store' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sort: Recently added' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Store Section' }));
+    expect(await screen.findByRole('button', { name: 'Produce, 2 items' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Bread' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Store: WinCo + No store' }));
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'All stores' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close Store choices' }));
+    expect(await screen.findByRole('button', { name: 'Store: WinCo + No store' })).toBeTruthy();
   });
 
   it('resets Shopping search across household/session changes and ignores an old refresh', async () => {
@@ -1204,6 +1227,7 @@ describe('signed-in startup routing', () => {
 
   it.each([
     { kind: 'store', field: 'Preferred store (optional): Not selected', action: 'Create store', input: 'store name', selected: 'Preferred store (optional): New choice' },
+    { kind: 'store-section', field: 'Store Section (optional): Not selected', action: 'Create section', input: 'store section name', selected: 'Store Section (optional): New choice' },
     { kind: 'shopping-unit', field: 'Typical shopping unit (optional): Not selected', action: 'Create shopping unit', input: 'shopping unit name', selected: 'Typical shopping unit (optional): Household · New choice' },
     { kind: 'category', field: 'Category: Not selected', action: 'Create category', input: 'category name', selected: 'Category: New choice' },
   ])('selects a new Shopping Catalog $kind and closes Create plus its picker on Save', async ({ kind, field, action, input, selected }) => {
@@ -1213,7 +1237,10 @@ describe('signed-in startup routing', () => {
     jest.mocked(api.createCatalogShoppingUnit).mockImplementation(async () => { created = true; return { unit: choice }; });
     const category = { ...choice, item_type: 'food' as const, emoji: null, active_item_count: 0 };
     jest.mocked(api.createCatalogCategory).mockImplementation(async () => { created = true; return { category }; });
-    jest.mocked(api.catalogStores).mockImplementation(async () => ({ stores: created && kind === 'store' ? [choice] : [] }));
+    jest.mocked(api.createStoreSection).mockImplementation(async () => { created = true; return { section: choice }; });
+    jest.mocked(api.catalogStores).mockImplementation(async () => ({
+      stores: created && kind === 'store' ? [choice] : [], sections: created && kind === 'store-section' ? [choice] : [],
+    }));
     jest.mocked(api.catalogCategories).mockImplementation(async () => ({ categories: created && kind === 'category' ? [category] : [] }));
     jest.mocked(api.catalogUnits).mockImplementation(async () => ({ shopping_units: { built_in: [], household: created && kind === 'shopping-unit' ? [{ id: choice.id, label: choice.name }] : [] }, recipe_measurement_units: [] }));
     const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });

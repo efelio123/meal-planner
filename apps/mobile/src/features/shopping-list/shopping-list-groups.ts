@@ -1,11 +1,14 @@
 import type { ShoppingListItem } from '@/lib/api';
 
-export type ShoppingGroupMode = 'category' | 'store';
+export type ShoppingGroupMode = 'category' | 'store' | 'section';
 type GroupLabel = { key: string; label: string; emoji: string | null; missing: boolean; kind?: ShoppingListItem['catalog_item_type'] };
 export type ShoppingItemGroup = GroupLabel & { items: ShoppingListItem[] };
 const compare = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 function describe(item: ShoppingListItem, mode: ShoppingGroupMode): GroupLabel {
+  if (mode === 'section') return item.store_section_id
+    ? { key: 'section:' + item.store_section_id, label: item.store_section_name || 'Unknown section', emoji: null, missing: false }
+    : { key: 'section:none', label: 'No section', emoji: null, missing: true };
   if (mode === 'store') return item.store_id
     ? { key: `store:${item.store_id}`, label: item.store_name?.trim() || 'Unknown store', emoji: null, missing: false }
     : { key: 'store:none', label: 'No store', emoji: null, missing: true };

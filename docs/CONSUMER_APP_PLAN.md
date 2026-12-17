@@ -2,6 +2,14 @@
 
 Last updated: December 15, 2026
 
+## Family shopping feedback — December 16, 2026
+
+Felipe approved one optional household-wide Store Section per Catalog item,
+alphabetical section groups on Shopping, and a personal multi-store view that
+can combine named stores with unassigned rows. See the
+[implementation plan](plans/shopping-store-sections.md). The family API and
+phone release require separate rollout review.
+
 ## Agent-transfer checkpoint — December 15, 2026
 
 The consolidated current-state record is

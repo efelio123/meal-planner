@@ -11,6 +11,8 @@ export type GetToken = () => Promise<string | null>;
 export type Household = HouseholdAccess & { id: string; name: string; time_zone: string };
 export type Me = { user: { id: string; email: string; display_name: string }; households: Household[] };
 export type ShoppingListItem = {
+  store_section_id?: string | null;
+  store_section_name?: string | null;
   id: string; name: string; is_checked: boolean; check_version?: number; checked_at: string | null; checked_by_user_id: string | null;
   created_by_user_id: string | null; created_at: string; catalog_item_id?: string | null; catalog_item_type?: CatalogItemType;
   category_id?: string | null; category_name?: string | null; category_emoji?: string | null; updated_at?: string;
@@ -75,6 +77,8 @@ export type CatalogUnits = {
   recipe_measurement_units: RecipeMeasurementUnit[];
 };
 export type CatalogItem = {
+  store_section_id?: string | null;
+  store_section_name?: string | null;
   id: string;
   household_id: string;
   item_type: CatalogItemType;
@@ -94,6 +98,7 @@ export type CatalogItem = {
   updated_at: string;
 };
 export type CatalogItemInput = {
+  store_section_id?: string | null;
   name: string;
   item_type: CatalogItemType;
   category_id?: string | null;
@@ -332,7 +337,9 @@ export const api = {
   deleteCatalogCategory: (getToken: GetToken, householdId: string, categoryId: string, expectedActiveItemCount: number) =>
     request<void>(getToken, `/v1/households/${householdId}/catalog/categories/${categoryId}?expected_active_item_count=${expectedActiveItemCount}`, { method: 'DELETE' }),
   catalogStores: (getToken: GetToken, householdId: string) =>
-    request<{ stores: CatalogChoice[] }>(getToken, `/v1/households/${householdId}/catalog/stores`, { method: 'GET' }),
+    request<{ stores: CatalogChoice[]; sections?: { id: string; name: string }[] }>(getToken, `/v1/households/${householdId}/catalog/stores`, { method: 'GET' }),
+  createStoreSection: (getToken: GetToken, householdId: string, name: string) =>
+    request<{ section: { id: string; name: string } }>(getToken, `/v1/households/${householdId}/catalog/store-sections`, { method: 'POST', body: JSON.stringify({ name }) }),
   createCatalogStore: (getToken: GetToken, householdId: string, name: string) =>
     request<{ store: CatalogChoice }>(getToken, `/v1/households/${householdId}/catalog/stores`, { method: 'POST', body: JSON.stringify({ name }) }),
   updateCatalogStore: (getToken: GetToken, householdId: string, storeId: string, name: string) =>

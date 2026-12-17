@@ -54,6 +54,7 @@ HOME_TABLES = (
     "catalog_items",
     "shopping_lists",
     "catalog_categories",
+    "catalog_store_sections",
     "catalog_stores",
     "household_shopping_units",
     "catalog_household_seed_sets",
@@ -73,6 +74,7 @@ SNAPSHOT_TABLES = (
     "household_calendar_integrations",
     "household_invitations",
     "catalog_categories",
+    "catalog_store_sections",
     "catalog_stores",
     "household_shopping_units",
 )

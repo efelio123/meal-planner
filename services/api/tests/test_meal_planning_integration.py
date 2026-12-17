@@ -104,7 +104,7 @@ def _cleanup(engine: Engine, households: list[str], users: list[str]) -> None:
 
 def test_meal_plan_migration_has_household_scoped_keys_and_preserves_manual_shopping_rows(meal_plan_engine: Engine) -> None:
     with meal_plan_engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "deletion_history"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "store_sections"
         entry_constraints = set(connection.execute(text("""
             SELECT conname FROM pg_constraint WHERE conrelid='household_meal_plan_entries'::regclass
         """)).scalars())
@@ -273,6 +273,11 @@ async def test_shopping_review_aggregates_exact_units_keeps_unknown_separate_and
         # A different measurement does not create a second Shopping row for the same Catalog item.
         connection.execute(text("""INSERT INTO shopping_list_items (household_id,shopping_list_id,name,created_by_user_id,catalog_item_id,amount,recipe_unit_code,recipe_unit_dimension)
             VALUES (:household,:list,'Beans',:owner,:beans,3,'milliliter','volume')"""), {"household": household, "list": list_id, "owner": owner, "beans": beans})
+        section_id = connection.execute(text("""
+            INSERT INTO catalog_store_sections (household_id, name) VALUES (:home, 'Bulk Foods') RETURNING id
+        """), {"home": household}).scalar_one()
+        connection.execute(text("UPDATE catalog_items SET store_section_id=:section WHERE id IN (:rice,:beans)"),
+                           {"section": section_id, "rice": rice, "beans": beans})
         manual_beans_id = connection.execute(text("SELECT id::text FROM shopping_list_items WHERE household_id=:household AND catalog_item_id=:beans"), {"household": household, "beans": beans}).scalar_one()
 
     app.dependency_overrides.clear()
@@ -381,6 +386,7 @@ async def test_shopping_review_aggregates_exact_units_keeps_unknown_separate_and
             assert shopping_after_add.status_code == 200, shopping_after_add.text
             generated_rice = next(item for item in shopping_after_add.json()["shopping_list"]["items"] if item["id"] in {row["id"] for row in added.json()["items"]} and item["name"] == "Rice")
             existing_beans = next(item for item in shopping_after_add.json()["shopping_list"]["items"] if item["id"] == manual_beans_id)
+            assert generated_rice["store_section_name"] == existing_beans["store_section_name"] == "Bulk Foods"
             assert (generated_rice["amount"], generated_rice["meal_plan_source"]) == (None, True)
             assert (existing_beans["amount"], existing_beans["meal_plan_source"]) == ("4", False)
             retry = await _as(client, owner, "POST", f"/v1/households/{household}/meal-plan/shopping", json=payload)

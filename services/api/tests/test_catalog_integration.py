@@ -107,6 +107,7 @@ async def test_member_can_manage_catalog_and_archived_choices_are_excluded_and_r
             owner_id = insert_user(connection, f"owner-{uuid4()}@example.test")
             member_id = insert_user(connection, f"member-{uuid4()}@example.test")
             household_id = insert_household(connection, owner_id, name=f"Catalog {uuid4()}")
+            connection.execute(text("SELECT seed_store_sections(:home)"), {"home": household_id})
             connection.execute(text("INSERT INTO household_members (household_id, user_id, role) VALUES (:h, :u, 'member')"), {"h": household_id, "u": member_id})
             seed_full_member(connection, household_id, member_id)
 
@@ -135,10 +136,17 @@ async def test_member_can_manage_catalog_and_archived_choices_are_excluded_and_r
             custom_unit = await call_as(client, member_id, "POST", f"/v1/households/{household_id}/catalog/shopping-units", json={"name": "Crate"})
             assert custom_unit.status_code == 201
             unit_id = custom_unit.json()["unit"]["id"]
+            root = f"/v1/households/{household_id}/catalog"
+            sections = (await call_as(client, member_id, "GET", root + "/stores")).json()["sections"]
+            assert len(sections) == 18
+            assert "Bulk Foods" in {row["name"] for row in sections}
+            section = (await call_as(client, member_id, "POST", root + "/store-sections", json={"name": "Middle Aisle"})).json()["section"]
+            retry = await call_as(client, member_id, "POST", root + "/store-sections", json={"name": " middle   aisle "})
+            assert retry.json()["section"] == section
 
             created = await call_as(client, member_id, "POST", f"/v1/households/{household_id}/catalog/items", json={
                 "name": "  Red   Apple ", "item_type": "food", "category_id": category_id,
-                "custom_shopping_unit_id": unit_id, "preferred_store_id": store_id,
+                "custom_shopping_unit_id": unit_id, "preferred_store_id": store_id, "store_section_id": section["id"],
                 "recipe_measurement_dimension": "mass", "recipe_measurement_unit_code": "gram",
             })
             assert created.status_code == 201, created.text
@@ -151,6 +159,9 @@ async def test_member_can_manage_catalog_and_archived_choices_are_excluded_and_r
 
             same_name_rename = await call_as(client, member_id, "PATCH", f"/v1/households/{household_id}/catalog/items/{item['id']}", json={"name": "Red   Apple"})
             assert same_name_rename.status_code == 200, same_name_rename.text
+            assert same_name_rename.json()["item"]["store_section_name"] == "Middle Aisle"
+            cleared = await call_as(client, member_id, "PATCH", root + "/items/" + item["id"], json={"store_section_id": None})
+            assert cleared.json()["item"]["store_section_id"] is None
             second_item = await call_as(client, member_id, "POST", f"/v1/households/{household_id}/catalog/items", json={"name": "Green Apple", "item_type": "food"})
             assert second_item.status_code == 201, second_item.text
             duplicate_rename = await call_as(client, member_id, "PATCH", f"/v1/households/{household_id}/catalog/items/{second_item.json()['item']['id']}", json={"name": "red apple"})
@@ -225,6 +236,11 @@ async def test_catalog_is_household_scoped_and_deleted_household_records_are_ret
             item_response = await call_as(client, owner_id, "POST", f"/v1/households/{household_id}/catalog/items", json={"name": "Shared", "item_type": "household"})
             assert item_response.status_code == 201
             item_id = item_response.json()["item"]["id"]
+            foreign_section = await call_as(client, outsider_id, "POST", f"/v1/households/{other_id}/catalog/store-sections", json={"name": "Other"})
+            assert foreign_section.status_code == 201
+            assignment = await call_as(client, owner_id, "PATCH", f"/v1/households/{household_id}/catalog/items/{item_id}",
+                                       json={"store_section_id": foreign_section.json()["section"]["id"]})
+            assert assignment.status_code == 404
             category_response = await call_as(client, owner_id, "POST", f"/v1/households/{household_id}/catalog/categories", json={"item_type": "food", "name": "Produce"})
             assert category_response.status_code == 201
             store_response = await call_as(client, owner_id, "POST", f"/v1/households/{household_id}/catalog/stores", json={"name": "Market"})
@@ -242,6 +258,7 @@ async def test_catalog_is_household_scoped_and_deleted_household_records_are_ret
                 ("GET", "/catalog/items", None),
                 ("GET", "/catalog/categories", None),
                 ("GET", "/catalog/stores", None),
+                ("POST", "/catalog/store-sections", {"name": "Other"}),
                 ("GET", "/catalog/units", None),
                 ("POST", "/catalog/items", {"name": "Foreign write", "item_type": "food"}),
                 ("PATCH", f"/catalog/items/{item_id}", {"name": "Changed"}),
@@ -263,6 +280,7 @@ async def test_catalog_is_household_scoped_and_deleted_household_records_are_ret
                 ("GET", "/catalog/items", None),
                 ("GET", "/catalog/categories", None),
                 ("GET", "/catalog/stores", None),
+                ("POST", "/catalog/store-sections", {"name": "Other"}),
                 ("GET", "/catalog/units", None),
                 ("POST", "/catalog/items", {"name": "Blocked", "item_type": "food"}),
                 ("PATCH", f"/catalog/items/{item_id}", {"name": "Blocked"}),
@@ -473,6 +491,9 @@ def test_new_household_creation_seeds_the_starter_categories_transactionally(cat
             member_role = connection.execute(text("""
                 SELECT role FROM household_members WHERE household_id = :household_id AND user_id = :user_id AND removed_at IS NULL
             """), {"household_id": household_id, "user_id": owner_id}).scalar_one()
+        with catalog_engine.connect() as connection:
+            assert connection.execute(text("SELECT count(*) FROM catalog_store_sections WHERE household_id=:home"),
+                                      {"home": household_id}).scalar_one() == 18
         assert result["role"] == member_role == "owner"
         assert ledger == "starter_categories_v1"
         assert {(row.item_type, row.name, row.emoji) for row in categories} == set(STARTER_CATALOG_CATEGORIES)
