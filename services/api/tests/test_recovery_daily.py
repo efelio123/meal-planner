@@ -59,6 +59,7 @@ def setup(tmp_path, monkeypatch):
     path = root / "config.json"
     a.private_file(path, a.canonical(cfg))
     now = datetime(2026, 11, 11, 13, tzinfo=UTC)
+    monkeypatch.setattr(d, "utc_now", lambda: now)
     actual = {
         "database": "synthetic",
         "system_id": "42",

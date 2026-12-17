@@ -150,7 +150,12 @@ class Session:
         except (BrokenPipeError, OSError):
             pass
         finally:
-            self.process.stdin.close()
+            try:
+                self.process.stdin.close()
+            except OSError:
+                # Windows may flush an already closed child pipe again on close.
+                # Continue reaping the child and preserve the original query error.
+                pass
         try:
             self.process.wait(timeout=10)
         except subprocess.TimeoutExpired:
