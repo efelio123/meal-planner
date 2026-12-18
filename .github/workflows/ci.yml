@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.11-bookworm@sha256:051f7b7b3abdd564d5d1bd1e8c4b9c1b6e77087d1dd22020ede611c096a272e0
         env:
           POSTGRES_DB: meal_planner_disposable_test
           POSTGRES_USER: meal_planner_ci
@@ -155,6 +155,31 @@ jobs:
         run: |
           uv run alembic -c alembic.ini upgrade head
           uv run alembic -c alembic.ini current --check-heads
+
+      - name: Set up isolated recovery fixtures
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          runner_image="meal-planner-ci-recovery:${GITHUB_SHA}"
+          age_path="${RUNNER_TEMP}/meal-planner-age/age"
+          context=$(mktemp -d)
+          trap 'rm -rf -- "$context"' EXIT
+
+          python services/api/ops/install_age.py --output "$age_path" --include-keygen
+          cp services/api/pyproject.toml services/api/uv.lock "$context/"
+          mkdir "$context/age"
+          cp "$age_path" "${age_path%/*}/age-keygen" "$context/age/"
+          postgres_image=$(docker container inspect --format '{{.Image}}' "$CI_POSTGRES_CONTAINER")
+          docker build --file .github/ci/recovery.Dockerfile --tag "$runner_image" "$context"
+
+          age_hash=$(sha256sum "$age_path" | cut -d ' ' -f 1)
+          {
+            printf 'MEAL_PLANNER_RECOVERY_TESTS=1\n'
+            printf 'RECOVERY_POSTGRES_IMAGE=%s\n' "$postgres_image"
+            printf 'RECOVERY_RUNNER_IMAGE=%s\n' "$runner_image"
+            printf 'RECOVERY_AGE_EXECUTABLE=%s\n' "$age_path"
+            printf 'RECOVERY_LINUX_AGE_CONFIG={"age_executable":"/opt/age/age","age_sha256":"%s"}\n' "$age_hash"
+          } >> "$GITHUB_ENV"
 
       - name: Run API tests and reject skipped tests
         working-directory: services/api
