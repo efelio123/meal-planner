@@ -167,7 +167,7 @@ export function CatalogChoiceForm(props: ChoiceFormProps) {
 
 function CatalogChoiceFormInternal({ layout, editing = false }: ChoiceFormProps) {
   const params = useLocalSearchParams<NamePrefillParams & { kind: string; choiceId?: string; itemType?: string; shoppingTarget?: string; shoppingCatalogItemId?: string; returnToChoicePicker?: string }>();
-  const kind = isKind(params.kind) ? params.kind : null;
+  const kind = !editing && params.kind === 'store-section' ? 'store-section' : isKind(params.kind) ? params.kind : null;
   const itemType = params.itemType === 'food' || params.itemType === 'household' ? params.itemType : undefined;
   const choiceId = typeof params.choiceId === 'string' ? params.choiceId : null;
   const router = useRouter();
@@ -260,10 +260,11 @@ function CatalogChoiceFormInternal({ layout, editing = false }: ChoiceFormProps)
     setSaving(true); setError(null);
     const startedScope = scopeRef.current;
     try {
-      let saved: CatalogChoice;
+      let saved: Pick<CatalogChoice, 'id' | 'name'>;
       if (kind === 'category') saved = (await (editing && choiceId
         ? api.updateCatalogCategory(() => latestGetToken.current(), householdId, choiceId, name.trim(), null)
         : api.createCatalogCategory(() => latestGetToken.current(), householdId, categoryType as CatalogItemType, name.trim(), null))).category;
+      else if (kind === 'store-section') saved = (await api.createStoreSection(() => latestGetToken.current(), householdId, name.trim())).section;
       else if (kind === 'store') saved = (await (editing && choiceId
         ? api.updateCatalogStore(() => latestGetToken.current(), householdId, choiceId, name.trim())
         : api.createCatalogStore(() => latestGetToken.current(), householdId, name.trim()))).store;
@@ -302,7 +303,7 @@ function CatalogChoiceFormInternal({ layout, editing = false }: ChoiceFormProps)
     } finally { if (mounted.current && scopeRef.current === startedScope) setSaving(false); }
   };
 
-  const title = kind === 'category' ? 'category' : kind === 'store' ? 'store' : 'shopping unit';
+  const title = kind === 'category' ? 'category' : kind === 'store' ? 'store' : kind === 'store-section' ? 'store section' : 'shopping unit';
   const pageTitle = `${editing ? 'Edit' : 'Create'} ${title}`;
   useLayoutEffect(() => { navigation.setOptions({ title: pageTitle }); }, [navigation, pageTitle]);
   return (

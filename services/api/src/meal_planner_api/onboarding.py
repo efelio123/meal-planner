@@ -231,6 +231,7 @@ def create_household(user: CurrentUser, name: str, time_zone: str, engine: Engin
         connection.execute(text("""INSERT INTO shopping_lists (household_id)
             VALUES (:household_id) ON CONFLICT (household_id) DO NOTHING"""), {"household_id": household["id"]})
         _seed_household_catalog_categories(connection, household["id"])
+        connection.execute(text("SELECT seed_store_sections(:home)"), {"home": household["id"]})
         return with_access(connection, user.id, {**household, "role": "owner"})
 
 

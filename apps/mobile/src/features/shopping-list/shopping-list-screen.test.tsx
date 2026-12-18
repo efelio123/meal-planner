@@ -27,9 +27,11 @@ jest.mock('@/features/catalog/choice-picker', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    ChoicePicker: ({ label, value, choices, onSelect, onOpen }: { label: string; value: string; choices: { id: string }[]; onSelect: (id: string) => void; onOpen?: () => void }) => { mockChoiceSelect.set(label, onSelect); return React.createElement(
+    ChoicePicker: ({ label, value, choices, multiple, onSelect, onOpen }: { label: string; value: string; choices: { id: string }[]; onSelect: (id: string) => void; multiple?: { onApply: (ids: string[]) => void }; onOpen?: () => void }) => {
+      const select = multiple ? (id: string) => multiple.onApply(id === 'all' ? [] : id.split(',')) : onSelect;
+      mockChoiceSelect.set(label, select); return React.createElement(
       Pressable,
-      { accessibilityRole: 'button', accessibilityLabel: `${label}: ${value}`, onPress: () => { onOpen?.(); if (choices[1]) onSelect(choices[1].id); } },
+      { accessibilityRole: 'button', accessibilityLabel: `${label}: ${value}`, onPress: () => { onOpen?.(); if (choices[1]) select(choices[1].id); } },
       React.createElement(Text, null, `${label}: ${value}`),
     ); },
   };
@@ -284,6 +286,8 @@ describe('Shopping list screen', () => {
     mockedShoppingList.mockReturnValue({ ...mockedShoppingList(), items: [{ ...item('milk', 'Milk'), store_id: 'market', store_name: 'Market' }, item('oat', 'Oat milk')] });
     await render(<ShoppingListScreen />);
     await fireEvent.changeText(screen.getByLabelText('Search or add an item'), 'milk');
+    await act(async () => mockChoiceSelect.get('Store')!('market,none'));
+    expect(screen.getByRole('button', { name: 'Store: Market + No store' })).toBeTruthy();
     await act(async () => mockChoiceSelect.get('Store')!('market'));
     expect(screen.queryByRole('button', { name: 'Edit Oat milk' })).toBeNull();
     await act(async () => mockChoiceSelect.get('Store')!('none'));
@@ -605,6 +609,8 @@ describe('Shopping list screen', () => {
     await render(<ShoppingListScreen />);
     await act(async () => mockChoiceSelect.get('Sort')!('store'));
     expect(screen.getAllByTestId(/^shopping-group-needed-/).map((group) => group.props.testID)).toEqual(['shopping-group-needed-store:corner', 'shopping-group-needed-store:market', 'shopping-group-needed-store:none']);
+    await act(async () => mockChoiceSelect.get('Store')!('market,none'));
+    expect(screen.getByRole('button', { name: 'Store: Market + No store' })).toBeTruthy();
     await act(async () => mockChoiceSelect.get('Store')!('market'));
     expect(screen.getByRole('button', { name: 'Market, 1 item' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'No store, 1 item' })).toBeNull();

@@ -130,7 +130,8 @@ export function CatalogItemDetail({ layout = 'tab-stack', itemRouteBase = '/(app
             <ThemedText accessibilityRole="header" style={visualStyles.sectionTitle}>Shopping preferences</ThemedText>
             <View style={[styles.detailCard, visualStyles.groupedSurface, { backgroundColor: theme.surface, borderColor: theme.surfaceSelected }]}>
               <DetailRow label="Typical shopping unit" value={item.shopping_unit_label ?? 'Not set'} />
-              <DetailRow label="Preferred store" value={item.preferred_store_name ?? 'Not set'} last />
+              <DetailRow label="Preferred store" value={item.preferred_store_name ?? 'Not set'} />
+              <DetailRow label="Store Section" value={item.store_section_name ?? 'Not set'} last />
             </View>
           </View>
           {item.item_type === 'food' ? <View style={styles.detailsSection}>

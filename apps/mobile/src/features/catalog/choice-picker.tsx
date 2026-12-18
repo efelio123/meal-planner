@@ -31,7 +31,14 @@ function createChoiceData(initial: ChoiceData) {
   };
 }
 
+type MultipleChoice = {
+  selected: string[];
+  resetId: string;
+  onApply: (ids: string[]) => void;
+};
+
 type ChoiceSheetProps = {
+  multiple?: MultipleChoice;
   expectedScope: string;
   label: string;
   data: ReturnType<typeof createChoiceData>;
@@ -40,19 +47,23 @@ type ChoiceSheetProps = {
   createActionLabel?: string;
   manageActionLabel?: string;
   customValue?: string;
-  onSelect: (id: string) => void;
+  onSelect?: (id: string) => void;
   onCreate?: (query: string) => void;
   onManage?: () => void;
   onCustomSelect?: (value: string) => void;
 };
 
-function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable, createActionLabel, manageActionLabel, customValue, onSelect, onCreate, onManage, onCustomSelect }: ChoiceSheetProps) {
+function ChoiceSheet({ multiple, expectedScope, label, data, emptyChoiceLabel, searchable, createActionLabel, manageActionLabel, customValue, onSelect, onCreate, onManage, onCustomSelect }: ChoiceSheetProps) {
   const theme = useTheme();
   const router = useRouter();
   const flow = useNativeSheetFlow();
   const leaving = useRef(false);
   const { choices, selectedId } = useSyncExternalStore(data.subscribe, data.getSnapshot, data.getSnapshot);
   useFocusEffect(useCallback(() => { leaving.current = false; }, []));
+  const [draft, setDraft] = useState(multiple?.selected ?? []);
+  const checked = (id: string) => multiple
+    ? (id === multiple.resetId ? draft.length === 0 : draft.includes(id))
+    : selectedId === id;
   const [search, setSearch] = useState('');
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState(customValue ?? '');
@@ -67,7 +78,12 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
     return true;
   };
   const close = () => { if (canLeave()) router.back(); };
-  const choose = (id: string) => { if (canLeave()) { onSelect(id); router.back(); } };
+  const choose = (id: string) => { if (canLeave()) { onSelect?.(id); router.back(); } };
+  const toggle = (id: string) => {
+    if (!multiple) return choose(id);
+    setDraft((current) => id === multiple.resetId ? [] : current.includes(id)
+      ? current.filter((entry) => entry !== id) : [...current, id]);
+  };
   const runRouteAction = (action?: () => void) => {
     // Route atomically on the owner stack. Shopping presents a full-screen
     // modal above this picker; card destinations elsewhere replace it.
@@ -78,7 +94,7 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
     <View collapsable={false} accessibilityViewIsModal testID="catalog-choice-sheet" style={[styles.sheet, { backgroundColor: theme.elevatedSurface }]}>
     <View collapsable={false} testID="catalog-choice-header" style={styles.sheetHeading}>
       <ThemedText accessibilityRole="header" style={visualStyles.sheetTitle}>{customMode ? 'Custom unit' : label}</ThemedText>
-      <Pressable accessibilityLabel={`Close ${label} choices`} accessibilityRole="button" onPress={close} style={styles.closeButton}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>{customMode ? 'Back' : 'Done'}</ThemedText></Pressable>
+      <Pressable accessibilityLabel={`Close ${label} choices`} accessibilityRole="button" onPress={close} style={styles.closeButton}><ThemedText themeColor="link" style={visualStyles.sheetActionText}>{multiple ? 'Cancel' : customMode ? 'Back' : 'Done'}</ThemedText></Pressable>
     </View>
     {customMode ? <>
       <ScrollView testID="catalog-custom-unit-scroll" contentContainerStyle={styles.customEntry} keyboardShouldPersistTaps="handled" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" style={styles.choices}>
@@ -95,15 +111,25 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
           {emptyChoiceLabel ? <Pressable accessibilityLabel={emptyChoiceLabel} accessibilityRole="button" accessibilityState={{ selected: !selectedId }} onPress={() => choose('')} style={styles.choice}><SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'circle.slash', android: 'block', web: 'block' }} size={24} tintColor={theme.textSecondary} /><ThemedText style={styles.choiceLabel}>{emptyChoiceLabel}</ThemedText>{!selectedId ? <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} tintColor={theme.link} /> : null}</Pressable> : null}
           {filtered.map((choice, index) => <View key={choice.id} style={(index > 0 || Boolean(emptyChoiceLabel)) && { borderTopColor: theme.border, ...visualStyles.groupedDivider }}>
             {choice.group && (index === 0 || filtered[index - 1]?.group !== choice.group) ? <ThemedText style={styles.groupHeading} themeColor="textSecondary">{choice.group}</ThemedText> : null}
-            <Pressable accessibilityLabel={choice.label} accessibilityRole="button" accessibilityState={{ selected: choice.id === selectedId }} onPress={() => choose(choice.id)} style={styles.choice}>
+            <Pressable accessibilityLabel={choice.label} accessibilityRole={multiple ? "checkbox" : "button"} accessibilityState={multiple ? { checked: checked(choice.id) } : { selected: checked(choice.id) }} onPress={() => toggle(choice.id)} style={styles.choice}>
               {choice.emoji ? <EmojiText style={styles.choiceEmoji}>{choice.emoji}</EmojiText> : null}
               <ThemedText style={styles.choiceLabel}>{choice.label}</ThemedText>
-              {choice.id === selectedId ? <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} tintColor={theme.link} /> : null}
+              {multiple && !checked(choice.id) && <SymbolView accessibilityElementsHidden importantForAccessibility="no"
+                name={{ ios: 'square', android: 'check_box_outline_blank', web: 'check_box_outline_blank' }} size={20} tintColor={theme.textSecondary} />}
+              {checked(choice.id) ? <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} tintColor={theme.link} /> : null}
             </Pressable>
           </View>)}
           {filtered.length === 0 ? <ThemedText themeColor="textSecondary" style={styles.noChoices}>No matching choices.</ThemedText> : null}
         </View>
       </ScrollView>
+      {multiple && <View collapsable={false} style={styles.footer}>
+        <PrimaryButton title="Done" onPress={() => {
+          if (canLeave()) {
+            multiple.onApply(draft.filter((id) => choices.some((choice) => choice.id === id)));
+            router.back();
+          }
+        }} />
+      </View>}
       {onCustomSelect ? <View collapsable={false} testID="catalog-custom-unit-action" style={styles.footer}>
         <Pressable accessibilityRole="button" onPress={() => { searchInput.current?.blur(); Keyboard.dismiss(); setCustomMode(true); }} style={[styles.customAction, { borderTopColor: theme.border }]}>
           <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={24} tintColor={theme.link} />
@@ -121,12 +147,14 @@ function ChoiceSheet({ expectedScope, label, data, emptyChoiceLabel, searchable,
   </KeyboardAwareSheet>;
 }
 
-export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCreate, onManage, onOpen, onCustomSelect, emptyChoiceLabel, searchable: searchableOverride, createLabel, manageLabel, sheetRoute, sheetDetents, sheetInitialDetentIndex, disabled = false, compact = false }: {
+export function ChoicePicker({ multiple, accessibilityValueLabel, label, value, selectedId, choices, onSelect, onCreate, onManage, onOpen, onCustomSelect, emptyChoiceLabel, searchable: searchableOverride, createLabel, manageLabel, sheetRoute, sheetDetents, sheetInitialDetentIndex, disabled = false, compact = false }: (
+  { multiple: MultipleChoice; onSelect?: never } | { multiple?: undefined; onSelect: (id: string) => void }
+) & {
   label: string;
   value: string;
   selectedId?: string;
   choices: ChoiceOption[];
-  onSelect: (id: string) => void;
+  accessibilityValueLabel?: string;
   /** Open a destination in the same stack, retaining the picker for modal flows. */
   onCreate?: (query: string) => void;
   /** Open a destination in the same stack, retaining the picker for modal flows. */
@@ -160,6 +188,7 @@ export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCr
     onOpen?.();
     const sheetId = present(
       <ChoiceSheet
+        multiple={multiple}
         expectedScope={scope}
         label={label}
         data={data}
@@ -179,11 +208,11 @@ export function ChoicePicker({ label, value, selectedId, choices, onSelect, onCr
   };
 
   return <View style={[styles.field, compact && styles.compactField]}>
-    {compact ? <Pressable testID="choice-picker-field" accessibilityLabel={`${label}: ${value || 'Not selected'}`} accessibilityRole="button" disabled={disabled} onPress={open} style={[styles.select, styles.compactSelect, { backgroundColor: theme.inputBackground, borderColor: theme.border, opacity: disabled ? 0.6 : 1 }]}>
+    {compact ? <Pressable testID="choice-picker-field" accessibilityLabel={`${label}: ${accessibilityValueLabel || value || 'Not selected'}`} accessibilityRole="button" disabled={disabled} onPress={open} style={[styles.select, styles.compactSelect, { backgroundColor: theme.inputBackground, borderColor: theme.border, opacity: disabled ? 0.6 : 1 }]}>
       <View style={styles.selectCopy}><ThemedText themeColor="textSecondary">{label}</ThemedText><ThemedText style={styles.selectedValue}>{value || 'Select…'}</ThemedText></View><DisclosureChevron />
     </Pressable> : <>
       <ThemedText style={styles.label}>{label}</ThemedText>
-      <Pressable testID="choice-picker-field" accessibilityLabel={`${label}: ${value || 'Not selected'}`} accessibilityRole="button" disabled={disabled} onPress={open} style={[styles.select, { backgroundColor: theme.inputBackground, borderColor: theme.border, opacity: disabled ? 0.6 : 1 }]}>
+      <Pressable testID="choice-picker-field" accessibilityLabel={`${label}: ${accessibilityValueLabel || value || 'Not selected'}`} accessibilityRole="button" disabled={disabled} onPress={open} style={[styles.select, { backgroundColor: theme.inputBackground, borderColor: theme.border, opacity: disabled ? 0.6 : 1 }]}>
         <ThemedText>{value || 'Select…'}</ThemedText><ThemedText themeColor="textSecondary">⌄</ThemedText>
       </Pressable>
     </>}

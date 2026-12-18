@@ -25,7 +25,7 @@ ACTIONS = (
     ("catalog.categories.create", "Categories", "Create categories"),
     ("catalog.categories.edit", "Categories", "Edit categories"),
     ("catalog.categories.archive", "Categories", "Remove categories"),
-    ("catalog.stores.create", "Stores", "Create stores"),
+    ("catalog.stores.create", "Stores", "Create stores and store sections"),
     ("catalog.stores.edit", "Stores", "Edit stores"),
     ("catalog.stores.archive", "Stores", "Remove stores"),
     ("catalog.units.create", "Shopping units", "Create custom shopping units"),
