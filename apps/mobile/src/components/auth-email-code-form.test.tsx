@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AuthEmailCodeForm, createSignInAndSendCode, createSignUpAndSendCode, messageFor } from '@/components/auth-email-code-form';
@@ -97,5 +98,19 @@ describe('display-name signup', () => {
 
   it('trims Unicode display names and counts Unicode code points', () => {
     expect(validateDisplayName(`  ${'😀'.repeat(80)}  `)).toEqual({ value: '😀'.repeat(80), error: null });
+  });
+});
+
+describe('entry heading typography', () => {
+  beforeEach(() => {
+    mockedUseSignIn.mockReturnValue({ signIn: {} } as unknown as ReturnType<typeof useSignIn>);
+    mockedUseSignUp.mockReturnValue({ signUp: {} } as unknown as ReturnType<typeof useSignUp>);
+  });
+  it.each(['sign-in', 'sign-up'] as const)('keeps the %s heading above the inherited body line box', async (mode) => {
+    await render(<AuthEmailCodeForm mode={mode} />);
+    const title = screen.getByRole('header', { name: mode === 'sign-in' ? 'Welcome back' : 'Create your account' });
+    const style = StyleSheet.flatten(title.props.style);
+    expect(style.fontSize).toBe(30); expect(style.lineHeight).toBeGreaterThan(style.fontSize!);
+    expect(title.props.numberOfLines).toBeUndefined();
   });
 });

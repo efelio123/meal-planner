@@ -76,6 +76,9 @@ def test_review_token_changes_when_a_meal_moves_within_the_same_week() -> None:
         def __init__(self, rows: list[dict]) -> None:
             self.rows = rows
 
+        def scalars(self) -> "Rows":
+            return self
+
         def mappings(self) -> "Rows":
             return self
 
@@ -88,6 +91,7 @@ def test_review_token_changes_when_a_meal_moves_within_the_same_week() -> None:
             self.calls = 0
 
         def execute(self, _statement: object, _parameters: dict) -> Rows:
+            if "r.needs_review" in str(_statement): return Rows([])
             self.calls += 1
             return Rows([self.row] if self.calls == 1 else [])
 

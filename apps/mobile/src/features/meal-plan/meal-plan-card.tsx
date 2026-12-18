@@ -23,7 +23,7 @@ export function MealPlanCard({ entry, slotLabel, active, pending, blocked, swipe
   const frame = [styles.frame, { backgroundColor: theme.surface, borderColor: theme.border }];
   const row = <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${title}, ${slotLabel}`} accessibilityHint={subtitle ?? undefined} accessibilityState={{ disabled }} disabled={disabled} onPress={() => onEdit(entry)} style={[styles.row, { backgroundColor: theme.surface }]}>
     <MealEntryCover entry={entry} />
-    <View style={styles.info}><ThemedText numberOfLines={2} style={styles.title}>{title}</ThemedText>{subtitle ? <ThemedText themeColor="textSecondary" numberOfLines={2}>{subtitle}</ThemedText> : null}</View>
+    <View style={styles.info}><ThemedText numberOfLines={2} style={styles.title}>{title}</ThemedText>{entry.needs_review ? <ThemedText themeColor="error">Recipe ingredients need review</ThemedText> : null}{subtitle ? <ThemedText themeColor="textSecondary" numberOfLines={2}>{subtitle}</ThemedText> : null}</View>
     {pending ? <ActivityIndicator accessibilityLabel={`Removing ${title}, ${slotLabel}`} color={theme.activity} /> : <DisclosureChevron />}
   </Pressable>;
   if (Platform.OS === 'web') return <View style={frame}>{row}</View>;

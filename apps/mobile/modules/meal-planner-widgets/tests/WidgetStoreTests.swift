@@ -37,6 +37,33 @@ final class WidgetStoreTests:XCTestCase {
     XCTAssertNil(try store.context());XCTAssertEqual(try store.presentation()["pending_count"] as? Int,0)
     XCTAssertTrue(try store.revocations().contains { $0["generation"]==config["generation"] as? String })
   }
+  func testAccountSignOutClearsWidgetDataAndReopensInSignedOutState() throws {
+    let(store,config,snapshot)=try setupBinding()
+    let generation=config["generation"] as! String
+    try store.enqueue(generation,"item",1)
+    try store.select(generation,"plan",0)
+    try store.verifySession(nil)
+    let state=try WidgetStore().presentation()
+    XCTAssertEqual(state["signed_out"] as? Bool,true)
+    XCTAssertEqual(state["enabled"] as? Bool,false)
+    XCTAssertEqual(state["pending_count"] as? Int,0)
+    XCTAssertNil(state["snapshot"])
+    XCTAssertTrue((state["config"] as? WidgetJSON)?.isEmpty == true)
+    XCTAssertThrowsError(try store.commit(config,snapshot,[],false))
+    XCTAssertThrowsError(try store.enqueue(generation,"item",1))
+    XCTAssertTrue(try store.revocations().contains { $0["generation"]==generation })
+    try store.verifySession(session)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,false)
+    XCTAssertNil(try store.presentation()["snapshot"])
+  }
+  func testMissingBindingWithAnActiveSessionDoesNotAskToSignInAgain() throws {
+    let store=try WidgetStore()
+    try store.verifySession(nil)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,true)
+    try store.verifySession(session)
+    XCTAssertEqual(try store.presentation()["signed_out"] as? Bool,false)
+    XCTAssertEqual(try store.presentation()["enabled"] as? Bool,false)
+  }
   func testOldScopeResponsesAndTapsCannotMutateNewScope() throws {
     let(store,config,snapshot)=try setupBinding()
     try store.activate(session+"|another-home")
@@ -127,4 +154,47 @@ final class WidgetStoreTests:XCTestCase {
     XCTAssertEqual(try store.presentation()["shopping_page_3"] as? Int,0)
     XCTAssertNil(try store.presentation()["snapshot"])
   }
+  func planSnapshot(_ original:WidgetJSON,zone:String="America/Phoenix") -> WidgetJSON {
+    var snapshot=original;snapshot["time_zone"]=zone;snapshot["snapshot_version"]=2
+    snapshot["plan"]=["days":(2...8).map { ["date":String(format:"2026-11-%02d",$0),"meals":[]] as WidgetJSON }]
+    return snapshot
+  }
+  func testPlanDefaultsToTodayAndManualSelectionExpiresAtHouseholdMidnight() throws {
+    let(store,originalConfig,original)=try setupBinding();var config=originalConfig
+    config["expires_at"]="2030-01-01T00:00:00Z";try store.update(config)
+    let snapshot=planSnapshot(original);try store.commit(config,snapshot,[],false)
+    let before=widgetDate("2026-11-04T06:59:59Z")!,after=widgetDate("2026-11-04T07:00:00Z")!
+    let generation=config["generation"] as! String
+    XCTAssertEqual(try store.presentation(now:before)["day"] as? Int,1,"Default follows Tuesday, not the first weekday")
+    try store.select(generation,"plan",6,now:before)
+    XCTAssertEqual(try store.presentation(now:before)["day"] as? Int,6)
+    try store.select(generation,"shopping",nil,now:before)
+    try store.select(generation,"plan",nil,now:before)
+    XCTAssertEqual(try store.presentation(now:before)["day"] as? Int,6,"Tabs must not overwrite a manually chosen date")
+    XCTAssertEqual(try store.presentation(now:after)["day"] as? Int,2,"Midnight returns to Wednesday")
+    XCTAssertEqual(try WidgetStore().presentation(now:after)["day"] as? Int,2)
+    try store.fail("offline",config)
+    XCTAssertEqual(try store.presentation(now:after)["day"] as? Int,2,"Rollover is local, without API access")
+    XCTAssertEqual(try store.presentation(now:widgetDate("2026-11-09T18:00:00Z")!)["day"] as? Int,-1,"An old week must not be relabeled as Today")
+  }
+  func testPlanManualDateUsesISODateAcrossReorderedWeekAndZoneChanges() {
+    var snapshot=planSnapshot([:]);let now=widgetDate("2026-11-04T06:00:00Z")!
+    let resolve:(WidgetJSON)->Int = { WidgetPlanDay(snapshot:$0,selected:"2026-11-07",selectedOn:"2026-11-03",selectedZone:"America/Phoenix",now:now).index }
+    XCTAssertEqual(resolve(snapshot),5)
+    snapshot["plan"]=["days":(4...10).map { ["date":String(format:"2026-11-%02d",$0)] as WidgetJSON }]
+    XCTAssertEqual(resolve(snapshot),3,"Keep a date, not an index from the old week")
+    snapshot["time_zone"]="UTC"
+    XCTAssertEqual(resolve(snapshot),0,"Changed zone invalidates the old daily override")
+  }
+  func testPlanMidnightTimelineHandlesDSTAndIncludesCredentialExpiry() {
+    let snapshot=planSnapshot([:],zone:"America/New_York")
+    let now=widgetDate("2026-11-01T04:30:00Z")!,expiry=widgetDate("2026-11-01T09:00:00Z")!
+    let dates=WidgetPlanDay.timelineDates(now:now,snapshot:snapshot,expiry:expiry)
+    XCTAssertEqual(dates.first,now);XCTAssertTrue(dates.contains(expiry))
+    XCTAssertTrue(dates.contains(widgetDate("2026-11-02T05:00:00Z")!))
+    XCTAssertTrue(dates.contains(widgetDate("2026-11-03T05:00:00Z")!))
+    XCTAssertEqual(WidgetPlanDay.dateKey(now,snapshot),"2026-11-01")
+    XCTAssertEqual(WidgetPlanDay.dateKey(widgetDate("2026-11-02T04:59:59Z")!,snapshot),"2026-11-01")
+  }
+
 }

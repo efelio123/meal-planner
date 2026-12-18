@@ -45,7 +45,7 @@ export function togglePermissionSection(keys: readonly PermissionAction[], grant
   return sectionChecked(keys, grants) === true ? grants.filter((key) => !keys.includes(key)) : [...new Set([...grants, ...keys])];
 }
 
-export function choicePermission(kind: 'category' | 'store' | 'shopping-unit' | null, operation: 'create' | 'edit' | 'archive'): PermissionAction {
-  const group = kind === 'category' ? 'categories' : kind === 'store' ? 'stores' : 'units';
+export function choicePermission(kind: 'category' | 'store' | 'store-section' | 'shopping-unit' | null, operation: 'create' | 'edit' | 'archive'): PermissionAction {
+  const group = kind === 'category' ? 'categories' : kind === 'store' || kind === 'store-section' ? 'stores' : 'units';
   return `catalog.${group}.${operation}`;
 }

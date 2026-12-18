@@ -19,6 +19,37 @@ func widgetDate(_ value: Any?) -> Date? {
   parser.formatOptions = [.withInternetDateTime]; return parser.date(from: text)
 }
 
+/// A manual date is valid for one household day, never a timeless weekday index.
+struct WidgetPlanDay {
+  let index:Int
+  let today:String
+  let zone:String
+  static func calendar(_ snapshot:WidgetJSON) -> Calendar {
+    var calendar=Calendar(identifier:.gregorian)
+    calendar.timeZone=TimeZone(identifier:snapshot["time_zone"] as? String ?? "UTC") ?? TimeZone(secondsFromGMT:0)!
+    return calendar
+  }
+  static func dateKey(_ now:Date,_ snapshot:WidgetJSON) -> String {
+    let formatter=DateFormatter();formatter.locale=Locale(identifier:"en_US_POSIX")
+    formatter.calendar=calendar(snapshot);formatter.timeZone=formatter.calendar.timeZone;formatter.dateFormat="yyyy-MM-dd"
+    return formatter.string(from:now)
+  }
+  init(snapshot:WidgetJSON,selected:String?,selectedOn:String?,selectedZone:String?,now:Date=Date()) {
+    let todayKey=Self.dateKey(now,snapshot),zoneKey=Self.calendar(snapshot).timeZone.identifier
+    today=todayKey;zone=zoneKey
+    let days=(snapshot["plan"] as? WidgetJSON)?["days"] as? [WidgetJSON] ?? []
+    let wanted=selectedOn==todayKey && selectedZone==zoneKey ? selected ?? todayKey:todayKey
+    index=days.firstIndex { $0["date"] as? String==wanted } ?? days.firstIndex { $0["date"] as? String==todayKey } ?? -1
+  }
+  static func timelineDates(now:Date,snapshot:WidgetJSON,expiry:Date?) -> [Date] {
+    let calendar=calendar(snapshot);let start=calendar.startOfDay(for:now)
+    var dates=[now]
+    for offset in 1...7 { if let next=calendar.date(byAdding:.day,value:offset,to:start) { dates.append(next) } }
+    if let expiry,expiry>now { dates.append(expiry) }
+    return Array(Set(dates)).sorted()
+  }
+}
+
 /// A bounded, local page over the last authoritative shopping snapshot.
 struct WidgetShoppingPage {
   let index:Int
@@ -181,11 +212,15 @@ final class WidgetStore {
       }
     }
   }
-  func select(_ generation:String,_ mode:String?,_ day:Int?) throws {
+  func select(_ generation:String,_ mode:String?,_ day:Int?,now:Date=Date()) throws {
     try transaction { db in
       guard widgetJSON(try get(db,"config"))?["generation"] as? String==generation else { return }
       if let mode, ["shopping","plan"].contains(mode) { try set(db,"view",mode) }
-      if let day, (0...6).contains(day) { try set(db,"day",String(day)) }
+      if let day, (0...6).contains(day),let snapshot=widgetJSON(try get(db,"snapshot")),
+         let days=(snapshot["plan"] as? WidgetJSON)?["days"] as? [WidgetJSON],day<days.count,let date=days[day]["date"] as? String {
+        try set(db,"selected_plan_date",date);try set(db,"selected_plan_on",WidgetPlanDay.dateKey(now,snapshot))
+        try set(db,"selected_plan_zone",WidgetPlanDay.calendar(snapshot).timeZone.identifier)
+      }
     }
   }
   func selectShoppingPage(_ generation:String,_ requested:Int,_ size:Int) throws {
@@ -200,13 +235,15 @@ final class WidgetStore {
       try set(db,"shopping_page_\(size)",String(page.index))
     }
   }
-  func presentation() throws -> WidgetJSON {
+  func presentation(now:Date=Date()) throws -> WidgetJSON {
     try transaction { db in
       let config=widgetJSON(try get(db,"config")) ?? [:]
       let error=try get(db,"error") ?? ""
-      let expired=(widgetDate(config["expires_at"]) ?? .distantPast)<=Date()
-      var result:WidgetJSON=["available":true,"enabled":!config.isEmpty,"needs_reconnect":error=="reconnect" || (config["registered"] as? Bool == true && expired),
-        "pending_count":try sql(db,"SELECT id FROM outbox").count,"state":error,"view":try get(db,"view") ?? "shopping","day":Int(try get(db,"day") ?? "0") ?? 0,"config":config]
+      let expired=(widgetDate(config["expires_at"]) ?? .distantPast)<=now
+      let cached=widgetJSON(try get(db,"snapshot")) ?? [:]
+      let selected=WidgetPlanDay(snapshot:cached,selected:try get(db,"selected_plan_date"),selectedOn:try get(db,"selected_plan_on"),selectedZone:try get(db,"selected_plan_zone"),now:now)
+      var result:WidgetJSON=["available":true,"enabled":!config.isEmpty,"signed_out":try get(db,"scope")==nil,"needs_reconnect":error=="reconnect" || (config["registered"] as? Bool == true && expired),
+        "pending_count":try sql(db,"SELECT id FROM outbox").count,"state":error,"view":try get(db,"view") ?? "shopping","day":selected.index,"config":config]
       for size in [3,7] { result["shopping_page_\(size)"]=Int(try get(db,"shopping_page_\(size)") ?? "0") ?? 0 }
       if !expired && error != "reconnect", let snapshot=widgetJSON(try get(db,"snapshot")) { result["snapshot"]=snapshot }
       return result

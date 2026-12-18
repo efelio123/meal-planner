@@ -1,0 +1,22 @@
+{
+  "project": "REPLACE_WITH_REVIEWED_NO_BILLING_PROJECT",
+  "database": "(default)",
+  "authority_id": "REPLACE_WITH_PINNED_OPAQUE_ID",
+  "scope": "REPLACE_WITH_DEPLOYMENT_SCOPE",
+  "epoch": "REPLACE_WITH_REVIEWED_WRITER_EPOCH",
+  "source": {
+    "database": "REPLACE_WITH_SOURCE_DATABASE",
+    "system_id": "REPLACE_WITH_SOURCE_POSTGRES_ID",
+    "major": 17,
+    "revision": "deletion_history"
+  },
+  "credentials_file": "/private/credentials/recovery-service-account.json",
+  "age_executable": "/opt/meal-planner/age",
+  "age_sha256": "REPLACE_WITH_EXTRACTED_APPROVED_EXECUTABLE_SHA256",
+  "recipient": "REPLACE_WITH_EXISTING_NATIVE_AGE_PUBLIC_RECIPIENT",
+  "key_file": "/private/recovery/keys/backup-hmac.key",
+  "identity_file": "/private/recovery/keys/age-identity.txt",
+  "postgres_image": "REPLACE_WITH_REVIEWED_POSTGRES_IMAGE",
+  "runner_image": "REPLACE_WITH_REVIEWED_API_IMAGE",
+  "code_root": "/clean/reviewed/release"
+}

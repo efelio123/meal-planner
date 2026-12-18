@@ -1,3 +1,4 @@
+import { DeleteAccountAction } from '@/features/account-deletion/delete-account-action';
 import { useAuth, useUser } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -110,6 +111,7 @@ export function DisplayNameCompletionScreen() {
           onPress={() => { void submit(); }}
           title={busy ? profileSaved ? 'Loading account…' : 'Saving…' : profileSaved ? 'Retry loading account' : 'Continue'}
         />
+        <DeleteAccountAction />
         <SignOutAction />
       </View>
     </Screen>

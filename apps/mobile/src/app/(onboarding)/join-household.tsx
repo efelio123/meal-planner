@@ -1,3 +1,4 @@
+import { visualStyles } from '@/components/visual-roles';
 import { useAuth } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -52,7 +53,7 @@ export default function JoinHousehold() {
   };
 
   return <Screen layout="standalone"><View style={styles.content}>
-    <Text style={[styles.title, { color: theme.text }]}>Join a household</Text>
+    <Text accessibilityRole="header" style={[visualStyles.entryTitle, { color: theme.text }]}>Join a household</Text>
     <Text style={[styles.body, { color: theme.textSecondary }]}>Paste the development invitation code shared by a household owner.</Text>
     <ThemedInput accessibilityLabel="Invitation code" autoCapitalize="none" autoCorrect={false} onChangeText={setCode} placeholder="Invitation code" value={code} />
     {error ? <Text accessibilityRole="alert" style={[styles.error, { color: theme.error }]}>{error}</Text> : null}
@@ -63,7 +64,6 @@ export default function JoinHousehold() {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  title: { fontSize: 30, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },
   error: {},
 });

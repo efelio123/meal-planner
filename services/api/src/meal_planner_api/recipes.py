@@ -92,7 +92,7 @@ _RECIPE_SELECT_BASE = """
     SELECT r.id::text AS id, r.household_id::text AS household_id,
         r.name, r.cover_kind, r.cover_emoji, r.servings, r.prep_minutes,
         r.cook_minutes, r.notes, r.source_url, r.edit_revision,
-        r.created_at, r.updated_at, r.archived_at,
+        r.created_at, r.updated_at, r.archived_at, r.needs_review,
         (SELECT count(*)::int FROM household_recipe_ingredients i
          WHERE i.household_id = r.household_id AND i.recipe_id = r.id) AS ingredient_count
     FROM household_recipes r
@@ -274,7 +274,7 @@ def list_recipes(
             SELECT r.id::text AS id, r.household_id::text AS household_id,
                 r.name, r.cover_kind, r.cover_emoji, r.servings, r.prep_minutes,
                 r.cook_minutes, r.notes, r.source_url, r.edit_revision,
-                r.created_at, r.updated_at, r.archived_at,
+                r.created_at, r.updated_at, r.archived_at, r.needs_review,
                 (SELECT count(*)::int FROM household_recipe_ingredients i
                  WHERE i.household_id = r.household_id AND i.recipe_id = r.id) AS ingredient_count,
                 (SELECT count(*)::int FROM household_recipe_sections section
@@ -453,6 +453,7 @@ def update_recipe(
             "notes": notes, "source_url": source_url,
         })
         if ingredients is not None:
+            connection.execute(text("UPDATE household_recipes SET needs_review=false WHERE household_id=:household_id AND id=:recipe_id"), {"household_id": household_id, "recipe_id": recipe_id})
             connection.execute(text("DELETE FROM household_recipe_ingredients WHERE household_id = :household_id AND recipe_id = :recipe_id"), {
                 "household_id": household_id, "recipe_id": recipe_id,
             })

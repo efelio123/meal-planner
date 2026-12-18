@@ -25,15 +25,16 @@ type FormState = {
   categoryId: string;
   shoppingUnitId: string;
   storeId: string;
+  sectionId: string;
   recipeDimension: RecipeMeasurementUnit['dimension'] | '';
   recipeUnitCode: string;
 };
-const emptyForm: FormState = { name: '', itemType: 'food', categoryId: '', shoppingUnitId: '', storeId: '', recipeDimension: '', recipeUnitCode: '' };
+const emptyForm: FormState = { name: '', itemType: 'food', categoryId: '', shoppingUnitId: '', storeId: '', sectionId: '', recipeDimension: '', recipeUnitCode: '' };
 
 function byName(choices: { id: string; name: string }[]) { return choices.map((choice) => ({ id: choice.id, label: choice.name })); }
 function unitId(choice: CatalogShoppingUnit) { return choice.id ? `custom:${choice.id}` : `built-in:${choice.code}`; }
 
-export function CatalogItemForm({ layout, recipeIngredientMode = false, shoppingOriginMode = false, shoppingRouteBase = 'shopping', recipeUnitSheetRoute }: { layout: StackScreenLayout; recipeIngredientMode?: boolean; shoppingOriginMode?: boolean; shoppingRouteBase?: 'shopping' | 'plan'; recipeUnitSheetRoute?: string }) {
+export function CatalogItemForm({ layout, recipeIngredientMode = false, recipeRouteBase = 'recipes', shoppingOriginMode = false, shoppingRouteBase = 'shopping', recipeUnitSheetRoute, catalogRouteBase }: { layout: StackScreenLayout; recipeIngredientMode?: boolean; recipeRouteBase?: 'recipes' | 'plan'; shoppingOriginMode?: boolean; shoppingRouteBase?: 'shopping' | 'plan'; recipeUnitSheetRoute?: string; catalogRouteBase?: string }) {
   const { getToken, selectedHousehold } = useHouseholdState();
   const theme = useTheme();
   const { sessionId, userId } = useAuth();
@@ -50,6 +51,7 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
   const prefillScope = namePrefillScope(userId, sessionId, householdId);
   const [form, setForm] = useState<FormState>(() => ({ ...emptyForm, name: initialCreateName(params, prefillScope, Boolean(itemId)) }));
   const [categories, setCategories] = useState<CatalogCategory[]>([]);
+  const [sections, setSections] = useState<{ id: string; name: string }[] | undefined>();
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
   const [units, setUnits] = useState<CatalogUnits | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -85,6 +87,7 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
     updateForm(emptyForm);
     setCategories([]);
     setStores([]);
+    setSections(undefined);
     setUnits(null);
     setError(null);
     setSelectionMessage(null);
@@ -109,6 +112,7 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
       if (!mounted.current || generation !== loadGeneration.current || startedScope !== scopeRef.current) return;
       setCategories(categoryResult.categories);
       setStores(storeResult.stores);
+      setSections(storeResult.sections);
       setUnits(unitResult);
       const current = itemResult ? formFromItem(itemResult.item) : formRef.current;
       if (itemResult) setLoadedItemScope(startedScope);
@@ -148,6 +152,7 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
       const result = choiceResult;
       const timer = setTimeout(() => {
         if (result.kind === 'category') updateForm((current) => ({ ...current, categoryId: result.id }));
+        if (result.kind === 'store-section') updateForm((current) => ({ ...current, sectionId: result.id }));
         if (result.kind === 'store') updateForm((current) => ({ ...current, storeId: result.id }));
         if (result.kind === 'shopping-unit') updateForm((current) => ({ ...current, shoppingUnitId: `custom:${result.id}` }));
         setChoiceResult(null);
@@ -177,11 +182,11 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
   const selectedStore = storeChoices.find((choice) => choice.id === form.storeId)?.label ?? '';
   const selectedUnit = shoppingChoices.find((choice) => choice.id === form.shoppingUnitId)?.label ?? '';
   const selectedRecipeUnit = recipeChoices.find((choice) => choice.id === form.recipeUnitCode)?.label ?? '';
-  const choiceSheetRoute = recipeIngredientMode ? '/recipes/sheet/choice'
+  const choiceSheetRoute = catalogRouteBase ? `/${catalogRouteBase}/sheet/choice` : recipeIngredientMode ? `/${recipeRouteBase}/sheet/choice`
     : shoppingOriginMode ? (shoppingRouteBase === 'plan' ? '/plan/sheet/shopping-choice' : '/shopping/sheet/choice') : '/catalog/sheet/choice';
   const routeToChoices = (kind: CatalogChoiceKind, mode: 'create' | 'manage', query = '') => {
     const suffix = mode === 'create' ? '/create' : '';
-    const base = recipeIngredientMode ? '/(app)/(tabs)/recipes/catalog-choices'
+    const base = catalogRouteBase ? `/(app)/(tabs)/${catalogRouteBase}/choices` : recipeIngredientMode ? `/(app)/(tabs)/${recipeRouteBase}/catalog-choices`
       : shoppingOriginMode ? (shoppingRouteBase === 'plan' ? '/(app)/(tabs)/plan/shopping-choices' : '/(app)/(tabs)/shopping/choices') : '/(app)/(tabs)/catalog/choices';
     const destination = { pathname: `${base}/${kind}${suffix}`, params: {
       ...(kind === 'category' ? { itemType: form.itemType } : {}),
@@ -206,6 +211,7 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
       category_id: form.categoryId || null,
       shopping_unit_code: shoppingChoice?.id?.startsWith('built-in:') ? shoppingChoice.id.slice('built-in:'.length) : null,
       custom_shopping_unit_id: shoppingChoice?.id?.startsWith('custom:') ? shoppingChoice.id.slice('custom:'.length) : null,
+      ...(sections ? { store_section_id: form.sectionId || null } : {}),
       preferred_store_id: form.storeId || null,
       recipe_measurement_dimension: form.itemType === 'food' ? form.recipeDimension || null : null,
       recipe_measurement_unit_code: form.itemType === 'food' ? form.recipeUnitCode || null : null,
@@ -273,6 +279,12 @@ export function CatalogItemForm({ layout, recipeIngredientMode = false, shopping
         <ChoicePicker disabled={!allowed} sheetRoute={choiceSheetRoute} compact label="Typical shopping unit (optional)" choices={shoppingChoices} searchable selectedId={form.shoppingUnitId} value={selectedUnit} sheetDetents={[0.58, 0.94]} sheetInitialDetentIndex={1} createLabel="Create shopping unit" manageLabel="Manage shopping units" onOpen={() => { itemNameRef.current?.blur(); Keyboard.dismiss(); }} onSelect={(shoppingUnitId) => { updateForm((current) => ({ ...current, shoppingUnitId })); setSelectionMessage(null); }} onCreate={can('catalog.units.create') ? (query) => routeToChoices('shopping-unit', 'create', query) : undefined} onManage={() => routeToChoices('shopping-unit', 'manage')} />
         <ThemedText themeColor="textSecondary">A typical shopping unit only; the catalog does not track quantities on hand.</ThemedText>
         <ChoicePicker disabled={!allowed} sheetRoute={choiceSheetRoute} compact label="Preferred store (optional)" choices={storeChoices} selectedId={form.storeId} value={selectedStore} emptyChoiceLabel="No preferred store" sheetDetents={[0.58, 0.94]} sheetInitialDetentIndex={0} createLabel="Create store" manageLabel="Manage stores" onOpen={() => { itemNameRef.current?.blur(); Keyboard.dismiss(); }} onSelect={(storeId) => { updateForm((current) => ({ ...current, storeId })); setSelectionMessage(null); }} onCreate={can('catalog.stores.create') ? (query) => routeToChoices('store', 'create', query) : undefined} onManage={() => routeToChoices('store', 'manage')} />
+        {sections && <ChoicePicker compact searchable label="Store Section (optional)" sheetRoute={choiceSheetRoute}
+          disabled={!allowed} choices={byName(sections)} selectedId={form.sectionId}
+          value={sections.find((section) => section.id === form.sectionId)?.name ?? ''}
+          emptyChoiceLabel="No section" createLabel="Create section" onOpen={() => Keyboard.dismiss()}
+          onSelect={(sectionId) => updateForm((current) => ({ ...current, sectionId }))}
+          onCreate={can('catalog.stores.create') ? (query) => routeToChoices('store-section', 'create', query) : undefined} />}
         {form.itemType === 'food' ? <>
           <MoreDetailsToggle expanded={moreDetails} onPress={() => setMoreDetails((value) => !value)} />
           {moreDetails ? (
@@ -300,6 +312,7 @@ function formFromItem(item: CatalogItem): FormState {
     itemType: item.item_type,
     categoryId: item.category_id ?? '',
     shoppingUnitId: item.shopping_unit_code ? `built-in:${item.shopping_unit_code}` : item.custom_shopping_unit_id ? `custom:${item.custom_shopping_unit_id}` : '',
+    sectionId: item.store_section_id ?? '',
     storeId: item.preferred_store_id ?? '',
     recipeDimension: item.recipe_measurement_dimension ?? '',
     recipeUnitCode: item.recipe_measurement_unit_code ?? '',

@@ -144,3 +144,41 @@ async def test_shopping_list_uses_catalog_identity_and_validates_amount_requests
     assert missing_catalog_identity.status_code == 422
     assert too_long_amount.status_code == 422
     assert non_boolean_checked.status_code == 422
+
+def test_verified_factor_claims_are_retained_and_wrong_types_fail_closed(monkeypatch):
+    settings = auth.ClerkSettings('secret', None, None, None)
+    state = FakeState('user_123'); state.payload.update({'sid':'session_123','fva':[0,3]})
+    clerk = FakeClerk(state)
+    monkeypatch.setattr(auth,'get_clerk_settings',lambda:settings)
+    monkeypatch.setattr(auth,'get_clerk_client',lambda:clerk)
+    request = request_with_headers([(b'authorization',b'Bearer session-token')])
+    identity = auth.require_identity(request)
+    assert identity.session_id=='session_123' and identity.factor_verification_age==(0,3)
+    state.payload['fva']=[True,'0']
+    assert auth.require_identity(request).factor_verification_age is None
+
+@pytest.mark.parametrize('allowed,subject,expected', [('disposable','disposable',True),('disposable','family',False),('','family',False)])
+def test_isolated_deletion_server_allows_only_explicit_disposable_subjects(monkeypatch,allowed,subject,expected):
+    monkeypatch.setenv('ACCOUNT_DELETION_TEST_SUBJECTS',allowed)
+    monkeypatch.setenv('CLERK_SECRET_KEY','sk_test_not_a_real_key')
+    monkeypatch.setenv('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial')
+    if expected: auth.require_isolated_test_subject(subject)
+    else:
+        with pytest.raises(HTTPException) as error: auth.require_isolated_test_subject(subject)
+        assert error.value.detail['code']=='TEST_ACCOUNT_REQUIRED'
+
+
+@pytest.mark.parametrize('variable,value',[('CLERK_SECRET_KEY','sk_live_forbidden'),('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:5432/meal_planner_dev')])
+def test_isolated_deletion_server_rejects_production_keys_and_wrong_databases(monkeypatch,variable,value):
+    monkeypatch.setenv('ACCOUNT_DELETION_TEST_SUBJECTS','disposable')
+    monkeypatch.setenv('CLERK_SECRET_KEY','sk_test_not_a_real_key')
+    monkeypatch.setenv('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial')
+    monkeypatch.setenv(variable,value)
+    with pytest.raises(RuntimeError,match='isolated'): auth.require_isolated_test_subject('disposable')
+
+def test_isolated_test_mode_without_subject_list_denies_all_accounts(monkeypatch):
+    monkeypatch.setenv('ACCOUNT_DELETION_TEST_MODE','1')
+    monkeypatch.delenv('ACCOUNT_DELETION_TEST_SUBJECTS',raising=False)
+    monkeypatch.setenv('CLERK_SECRET_KEY','sk_test_not_a_real_key')
+    monkeypatch.setenv('DATABASE_URL','postgresql+psycopg://test:test@127.0.0.1:55438/meal_planner_account_deletion_trial')
+    with pytest.raises(HTTPException): auth.require_isolated_test_subject('family')

@@ -27,6 +27,7 @@ def _conflict(code: str, message: str) -> HTTPException:
 _ITEM_SELECT = """
     SELECT item.id::text AS id, item.household_id::text AS household_id,
         item.catalog_item_id::text AS catalog_item_id, catalog.name,
+        section.id::text AS store_section_id, section.name AS store_section_name,
         catalog.item_type AS catalog_item_type, catalog.archived_at AS catalog_archived_at,
         catalog.shopping_unit_code AS catalog_preferred_shopping_unit_code,
         catalog.custom_shopping_unit_id::text AS catalog_preferred_custom_shopping_unit_id,
@@ -46,6 +47,7 @@ _ITEM_SELECT = """
     JOIN households household ON household.id = item.household_id
     JOIN household_members member ON member.household_id = household.id
     JOIN catalog_items catalog ON catalog.household_id = item.household_id AND catalog.id = item.catalog_item_id
+    LEFT JOIN catalog_store_sections section ON section.household_id = catalog.household_id AND section.id = catalog.store_section_id
     LEFT JOIN catalog_categories category ON category.household_id = catalog.household_id AND category.id = catalog.category_id
     LEFT JOIN catalog_shopping_units shopping_unit ON shopping_unit.code = item.shopping_unit_code
     LEFT JOIN household_shopping_units custom_unit ON custom_unit.household_id = item.household_id AND custom_unit.id = item.custom_shopping_unit_id

@@ -25,6 +25,15 @@ describe('Shopping groups', () => {
     expect(groupShoppingItems([household], 'category', [food, household])[0].label).toBe('Pantry (Household)');
   });
 
+  it('groups across stores by section, with unassigned items last', () => {
+    const rows = [row('bags'), row('carrots', { store_section_id: 'p', store_section_name: 'Produce' }),
+      row('broccoli', { store_id: 'winco', store_section_id: 'p', store_section_name: 'Produce' }),
+      row('bread', { store_section_id: 'b', store_section_name: 'Bakery & Bread' })];
+    const groups = groupShoppingItems(rows, 'section');
+    expect(groups.map((group) => group.label)).toEqual(['Bakery & Bread', 'Produce', 'No section']);
+    expect(groups[1].items.map((item) => item.id)).toEqual(['broccoli', 'carrots']);
+  });
+
   it('uses the actual Shopping Store, keeps same-named Store IDs separate, and puts No store last', () => {
     const rows = [row('none'), row('b', { store_id: 'b', store_name: 'Market', catalog_preferred_store_id: 'wrong' }), row('a', { store_id: 'a', store_name: 'Market' }), row('c', { store_id: 'c', store_name: 'Corner shop' })];
     const groups = groupShoppingItems(rows, 'store');

@@ -123,7 +123,7 @@ def get_week(user: CurrentUser, household_id: str, week_offset: int | None = Non
                 entry.id::text AS id, entry.planned_for, entry.meal_slot,
                 entry.recipe_id::text AS recipe_id, entry.entry_type, entry.detail, entry.edit_revision,
                 recipe.name AS recipe_name, recipe.cover_kind, recipe.cover_emoji,
-                recipe.archived_at,
+                recipe.archived_at, recipe.needs_review,
                 (SELECT count(*)::int FROM household_recipe_ingredients ingredient
                  WHERE ingredient.household_id = entry.household_id AND ingredient.recipe_id = recipe.id) AS ingredient_count
             FROM authorized_week
@@ -153,10 +153,12 @@ def get_week(user: CurrentUser, household_id: str, week_offset: int | None = Non
 
 def _validate_recipe(connection, household_id: str, recipe_id: str) -> None:
     recipe = connection.execute(text("""
-        SELECT archived_at FROM household_recipes WHERE household_id = :household_id AND id = :recipe_id
+        SELECT archived_at,needs_review FROM household_recipes WHERE household_id = :household_id AND id = :recipe_id
     """), {"household_id": household_id, "recipe_id": recipe_id}).mappings().one_or_none()
     if recipe is None:
         raise _not_found()
+    if recipe["needs_review"]:
+        raise _conflict("RECIPE_NEEDS_REVIEW", "Review this recipe’s ingredients before planning it.")
     if recipe["archived_at"] is not None:
         raise _conflict("MEAL_PLAN_RECIPE_ARCHIVED", "Choose an active recipe for a planned meal.")
 
@@ -249,6 +251,13 @@ def delete_entry(user: CurrentUser, household_id: str, entry_id: str, expected_r
 
 
 def _review_snapshot(connection, household_id: str, week_start: date, explicit_end: date | None = None) -> dict:
+    review_end = explicit_end or week_start + timedelta(days=6)
+    incomplete = connection.execute(text("""SELECT DISTINCT r.name FROM household_meal_plan_entries p
+        JOIN household_recipes r ON r.id=p.recipe_id AND r.household_id=p.household_id
+        WHERE p.household_id=:home AND p.planned_for BETWEEN :first AND :last AND r.needs_review
+        ORDER BY r.name"""), {"home": household_id, "first": week_start, "last": review_end}).scalars().all()
+    if incomplete:
+        raise HTTPException(status_code=409, detail={"code": "RECIPE_NEEDS_REVIEW", "message": "Review recipe ingredients before building shopping needs.", "recipe_names": incomplete[:5]})
     week_end = explicit_end if explicit_end is not None else week_start + timedelta(days=6)
     rows = connection.execute(text("""
         SELECT entry.id::text AS entry_id, entry.planned_for, entry.meal_slot,

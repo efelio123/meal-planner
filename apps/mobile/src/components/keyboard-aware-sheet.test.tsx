@@ -3,6 +3,11 @@ import { Keyboard, Platform, StyleSheet, Text, type KeyboardEvent } from 'react-
 import { KeyboardAwareSheet, sheetKeyboardOverlap } from './keyboard-aware-sheet';
 import { Screen } from './screen';
 
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ height: 844, width: 390, scale: 3, fontScale: 1 }),
+}));
+
 type Measurement = (x: number, y: number, width: number, height: number) => void;
 const mockMeasure = jest.fn<void, [Measurement]>();
 jest.mock('react-native/Libraries/Components/View/View', () => {
@@ -36,6 +41,37 @@ describe('measured sheet keyboard clearance', () => {
     expect(sheetKeyboardOverlap(200, 300, 500)).toBe(0);
     expect(sheetKeyboardOverlap(200, 300, 700)).toBe(0);
     expect(sheetKeyboardOverlap(200, 600, 100)).toBe(600);
+  });
+
+  it('corrects modal-local measurements in a bottom-aligned iPhone sheet and follows prediction-bar changes', async () => {
+    mockMeasure.mockImplementation((callback) => callback(0, 0, 390, 600));
+    const view = await render(<KeyboardAwareSheet bottomAnchored testID="frame"><Text>Use custom unit</Text></KeyboardAwareSheet>);
+    const padding = () => StyleSheet.flatten(view.getByTestId('frame').props.style).paddingBottom;
+    await act(async () => { callbacks.get('keyboardWillChangeFrame')!(event); });
+    // Modal-local bottom is 600, actual window bottom is 844: old padding was 100.
+    expect(padding()).toBe(344);
+    mockMeasure.mockImplementation((callback) => callback(0, 0, 390, 750));
+    await fireEvent(view.getByTestId('frame'), 'layout');
+    expect(padding()).toBe(344);
+    await act(async () => { callbacks.get('keyboardDidChangeFrame')!({ ...event, endCoordinates: { ...event.endCoordinates, screenY: 456 } }); });
+    expect(padding()).toBe(388);
+    await act(async () => { callbacks.get('keyboardDidHide')!(event); });
+    expect(padding()).toBe(0);
+  });
+
+  it('corrects the custom-entry footer when the keyboard is already open at mount', async () => {
+    mockMeasure.mockImplementation((callback) => callback(0, 0, 390, 750));
+    jest.mocked(Keyboard.metrics).mockReturnValue(event.endCoordinates);
+    const view = await render(<KeyboardAwareSheet bottomAnchored testID="frame"><Text>Confirm custom unit</Text></KeyboardAwareSheet>);
+    expect(StyleSheet.flatten(view.getByTestId('frame').props.style).paddingBottom).toBe(344);
+  });
+
+  it('keeps native modal measurement correction scoped to iPhone and leaves an Android-resized sheet clear', async () => {
+    Platform.OS = 'android';
+    mockMeasure.mockImplementation((callback) => callback(0, 100, 390, 400));
+    const view = await render(<KeyboardAwareSheet bottomAnchored testID="frame" />);
+    await act(async () => { callbacks.get('keyboardDidShow')!(event); });
+    expect(StyleSheet.flatten(view.getByTestId('frame').props.style).paddingBottom).toBe(0);
   });
 
   it('moves the content boundary with keyboard frame changes, detent changes, and dismissal', async () => {

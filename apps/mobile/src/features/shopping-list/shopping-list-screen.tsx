@@ -1,10 +1,11 @@
+import { useAuth } from '@clerk/expo';
 import { PermissionGate } from '@/features/household-permissions/permission-gate';
 import { useHouseholdAccess } from '@/features/household-permissions/use-household-access';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import { PrimaryButton, ThemedInput } from '@/components/themed-controls';
+import { PrimaryButton, SecondaryButton, ThemedInput } from '@/components/themed-controls';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { EmojiText } from '@/components/emoji-text';
@@ -20,31 +21,41 @@ import { useShoppingContext } from './shopping-context';
 import { useShoppingList } from './use-shopping-list';
 import { SwipeToDeleteRow } from '@/components/swipe-to-delete-row';
 import { groupShoppingItems } from './shopping-list-groups';
+import { useShoppingCatalogSearch } from './use-shopping-catalog-search';
+import { namePrefillParams, namePrefillScope } from '@/features/catalog/catalog-name-prefill';
 
-type SortKey = 'recent' | 'name-asc' | 'name-desc' | 'store' | 'category';
+type SortKey = 'recent' | 'name-asc' | 'name-desc' | 'store' | 'category' | 'section';
 const sortOptions = [
   { id: 'recent', label: 'Recently added' }, { id: 'name-asc', label: 'Name A–Z' },
-  { id: 'name-desc', label: 'Name Z–A' }, { id: 'store', label: 'Store' }, { id: 'category', label: 'Category' },
+  { id: 'name-desc', label: 'Name Z–A' }, { id: 'store', label: 'Store' }, { id: 'category', label: 'Category' }, { id: 'section', label: 'Store Section' },
 ];
 
 export default function ShoppingListScreen() {
   const theme = useTheme();
-  const { can } = useHouseholdAccess(); const router = useRouter(); const sheetFlow = useNativeSheetFlow();
-  const { selectedHousehold } = useHouseholdState();
+  const { can, canNow } = useHouseholdAccess(); const router = useRouter(); const sheetFlow = useNativeSheetFlow();
+  const { selectedHousehold, getToken } = useHouseholdState();
+  const { userId, sessionId } = useAuth();
   const { scope, createdItem, setCreatedItem } = useShoppingContext();
   const mealPlanContext = useMealPlanContextOptional();
   const { addOrReadd, clear, clearPurchased, clearing, error, householdId, items, loading, pendingItemIds, refresh, remove, toggle } = useShoppingList();
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const searchInput = useRef<TextInputInstance>(null);
-  const [storeFilter, setStoreFilter] = useState('all');
+  const [storeFilter, setStoreFilter] = useState<string[]>([]);
   const [sort, setSort] = useState<SortKey>('recent');
   const [purchasedExpanded, setPurchasedExpanded] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   const [collapsedSearchGroups, setCollapsedSearchGroups] = useState<Set<string>>(() => new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [clearNotice, setClearNotice] = useState<string | null>(null);
-  const bulkDisabled = loading || Boolean(clearing) || pendingItemIds.size > 0;
+  const [addingCatalogIds, setAddingCatalogIds] = useState<Set<string>>(() => new Set());
+  const addingCatalogRef = useRef(new Set<string>());
+  const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  const [addNotice, setAddNotice] = useState<{ catalogId: string; name: string; outcome: string } | null>(null);
+  const bulkDisabled = loading || Boolean(clearing) || pendingItemIds.size > 0 || addingCatalogIds.size > 0;
+  const catalog = useShoppingCatalogSearch(scope, householdId, getToken, search.trim().length > 0);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const [failedCreatedItem, setFailedCreatedItem] = useState<{ scope: string; item: CatalogItem } | null>(null);
   const [retryingCreatedItem, setRetryingCreatedItem] = useState(false);
   const suppressRowPressUntil = useRef(0);
@@ -67,13 +78,17 @@ export default function ShoppingListScreen() {
     searchInput.current?.blur();
     setSearchFocused(false);
     Keyboard.dismiss();
-    setStoreFilter('all');
+    setStoreFilter([]);
     setSort('recent');
     setPurchasedExpanded(true);
     setActionError(null);
     setClearNotice(null);
     setFailedCreatedItem(null);
     setRetryingCreatedItem(false);
+    addingCatalogRef.current = new Set();
+    setAddingCatalogIds(new Set());
+    setAddErrors({});
+    setAddNotice(null);
     openedEditParam.current = null;
     suppressRowPressUntil.current = 0;
     setOpenSwipeId(null);
@@ -141,7 +156,16 @@ export default function ShoppingListScreen() {
     ...[...new Map(items.filter((item) => item.store_id && item.store_name).map((item) => [item.store_id!, item.store_name!])).entries()].map(([id, label]) => ({ id, label })),
     { id: 'none', label: 'No store' },
   ], [items]);
-  const activeStoreFilter = storeOptions.some((option) => option.id === storeFilter) ? storeFilter : 'all';
+  useEffect(() => {
+    if (loading || error) return;
+    setStoreFilter((previous) => {
+      const active = previous.filter((id) => storeOptions.some((option) => option.id === id));
+      return active.length === previous.length ? previous : active;
+    });
+  }, [error, loading, storeOptions]);
+  const storeLabels = storeOptions.filter((option) => storeFilter.includes(option.id)).map((option) => option.label);
+  const storeSummary = storeLabels.length > 2 ? storeLabels.length + ' stores' : storeLabels.join(' + ') || 'All stores';
+  const matchesStore = (item: ShoppingListItem) => !storeFilter.length || storeFilter.includes(item.store_id ?? 'none');
   const query = search.trim().toLocaleLowerCase();
   const searching = query.length > 0;
   const showPurchased = searching || purchasedExpanded;
@@ -159,14 +183,60 @@ export default function ShoppingListScreen() {
       return next;
     });
   };
-  const filtered = items.filter((item) => (activeStoreFilter === 'all' || (activeStoreFilter === 'none' ? !item.store_id : item.store_id === activeStoreFilter))
+  const filtered = items.filter((item) => matchesStore(item)
     && item.name.toLocaleLowerCase().includes(query));
+  const matches = items.filter((item) => item.name.toLocaleLowerCase().includes(query));
+  const hiddenMatches = searching ? matches.length - filtered.length : 0;
+  const listedIds = new Set(items.map((item) => item.catalog_item_id));
+  const catalogMatches = catalog.items.filter((item) => item.name.toLocaleLowerCase().includes(query));
+  const catalogResults = catalogMatches.filter((item) => !listedIds.has(item.id));
+  const noticeItem = addNotice ? items.find((item) => item.catalog_item_id === addNotice.catalogId) : undefined;
+  const noticeHidden = noticeItem && !matchesStore(noticeItem);
+  useEffect(() => {
+    if (!addNotice || noticeHidden) return;
+    const timer = setTimeout(() => setAddNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [addNotice, noticeHidden]);
+  const addSearchItem = async (catalogId: string, name: string) => {
+    if (!active.current || !canNow('shopping.add') || clearing || addingCatalogRef.current.has(catalogId)) return;
+    const startedScope = scopeRef.current;
+    const startedVersion = scopeVersion.current;
+    const isCurrent = () => active.current && scopeRef.current === startedScope && scopeVersion.current === startedVersion;
+    addingCatalogRef.current.add(catalogId);
+    setAddingCatalogIds(new Set(addingCatalogRef.current));
+    setOpenSwipeId(null);
+    setAddErrors((current) => { const next = { ...current }; delete next[catalogId]; return next; });
+    try {
+      const outcome = await addOrReadd(catalogId);
+      if (isCurrent()) setAddNotice({ catalogId, name, outcome });
+    } catch (reason) {
+      if (isCurrent()) setAddErrors((current) => ({ ...current, [catalogId]: reason instanceof Error ? reason.message : 'We couldn’t add this item. Try Add again.' }));
+    } finally {
+      if (isCurrent()) {
+        addingCatalogRef.current.delete(catalogId);
+        setAddingCatalogIds(new Set(addingCatalogRef.current));
+      }
+    }
+  };
+  const createFromSearch = () => {
+    if (!canNow('shopping.add') || !canNow('catalog.items.create') || clearing) return;
+    dismissSearch();
+    setOpenSwipeId(null);
+    router.push({ pathname: '/(app)/(tabs)/shopping/catalog-item', params: {
+      shoppingOriginScope: scope,
+      ...namePrefillParams(search, namePrefillScope(userId, sessionId, householdId)),
+    } } as never);
+  };
+  const refreshAll = async () => {
+    setOpenSwipeId(null);
+    await Promise.all([refresh(), catalog.refresh()]);
+  };
   const compareName = (a: ShoppingListItem, b: ShoppingListItem) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   const ordered = [...filtered].sort((a, b) => {
     if (sort === 'name-asc') return compareName(a, b);
     if (sort === 'name-desc') return compareName(b, a);
     // Category/Store order belongs to the identity-based group helper below.
-    if (sort === 'store' || sort === 'category') return 0;
+    if (sort === 'section' || sort === 'store' || sort === 'category') return 0;
     return b.created_at.localeCompare(a.created_at);
   });
   const toBuy = ordered.filter((item) => !item.is_checked); const purchased = ordered.filter((item) => item.is_checked);
@@ -232,7 +302,7 @@ export default function ShoppingListScreen() {
   }, [openSwipeId, suppressRowPress]);
 
   const renderRows = (sectionItems: ShoppingListItem[]) => sectionItems.map((item, index) => {
-    const pending = pendingItemIds.has(item.id);
+    const pending = pendingItemIds.has(item.id) || addingCatalogIds.has(item.catalog_item_id ?? '');
     const writesDisabled = Boolean(clearing) || pending;
     const separatorColor = index < sectionItems.length - 1 ? theme.border : null;
     const amount = [item.amount, item.unit_label].filter(Boolean).join(' ');
@@ -247,6 +317,7 @@ export default function ShoppingListScreen() {
         </View>
         <View testID={`shopping-edit-chevron-${item.id}`} accessibilityElementsHidden importantForAccessibility="no"><DisclosureChevron /></View>
       </Pressable>
+      {searching && item.is_checked && item.catalog_item_id && !item.catalog_item_archived && can('shopping.add') ? <SecondaryButton title="Add again" accessibilityLabel={`Add ${item.name} again`} disabled={writesDisabled} onPress={() => void addSearchItem(item.catalog_item_id!, item.name)} /> : null}
       {pending ? <ActivityIndicator accessibilityLabel={`Updating ${item.name}`} color={theme.activity} /> : null}
     </View>;
     if (Platform.OS === 'web') return <View key={item.id} style={separatorColor ? { borderBottomColor: separatorColor, borderBottomWidth: StyleSheet.hairlineWidth } : undefined}>{row}</View>;
@@ -261,7 +332,7 @@ export default function ShoppingListScreen() {
 
   const renderSectionRows = (sectionItems: ShoppingListItem[], section: 'needed' | 'purchased') => {
     if (!sectionItems.length) return null;
-    if (sort !== 'category' && sort !== 'store') return <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>{renderRows(sectionItems)}</View>;
+    if (sort !== 'section' && sort !== 'category' && sort !== 'store') return <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>{renderRows(sectionItems)}</View>;
     return <View style={styles.itemGroups}>{groupShoppingItems(sectionItems, sort, items).map((group) => {
       const key = JSON.stringify([sort, section, group.key]);
       const expanded = !(searching ? collapsedSearchGroups : collapsedGroups).has(key);
@@ -281,7 +352,7 @@ export default function ShoppingListScreen() {
     })}</View>;
   };
 
-  return <Screen layout="tab-root" inlineKeyboardActive={searchFocused} contentAlignment="top" onRefresh={() => { setOpenSwipeId(null); return refresh(); }}
+  return <Screen layout="tab-root" inlineKeyboardActive={searchFocused} contentAlignment="top" onRefresh={refreshAll}
     onScrollBeginDrag={(event) => { scrollStartedAfterReveal.current = Boolean(openSwipeId); scrollDragStartY.current = event.nativeEvent.contentOffset.y; scrollOffsetY.current = scrollDragStartY.current; }}
     onScroll={(event) => {
       // The vertical ScrollView can begin a drag during a horizontal row swipe.
@@ -298,14 +369,15 @@ export default function ShoppingListScreen() {
       {shoppingNotice ? <View style={[styles.notice, { backgroundColor: theme.surfaceSelected }]}><ThemedText accessibilityRole="alert" style={styles.noticeText}>{shoppingNotice.count} {shoppingNotice.count === 1 ? 'item' : 'items'} added from this week’s meals.</ThemedText><Pressable accessibilityRole="button" accessibilityLabel="Dismiss shopping confirmation" onPress={() => mealPlanContext?.clearShoppingAddNotice(shoppingNotice.requestId)}><ThemedText themeColor="link">Dismiss</ThemedText></Pressable></View> : null}
       <View style={[styles.searchField, { backgroundColor: theme.inputBackground, borderColor: theme.border }]}>
         <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={19} tintColor={theme.inputPlaceholder} />
-        <ThemedInput ref={searchInput} accessibilityLabel="Search shopping list" autoCapitalize="none" autoCorrect={false} placeholder="Search shopping list" returnKeyType="search" submitBehavior="blurAndSubmit" value={search}
+        <ThemedInput ref={searchInput} accessibilityLabel="Search or add an item" autoCapitalize="none" autoCorrect={false} placeholder="Search or add an item" returnKeyType="search" submitBehavior="blurAndSubmit" value={search}
           onFocus={() => { closeSwipeForSearch(); setSearchFocused(true); }} onBlur={() => setSearchFocused(false)} onSubmitEditing={dismissSearch}
           onChangeText={changeSearch} style={styles.searchInput} />
         {search.length > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={4} onPress={() => changeSearch('')} style={styles.clearSearch}>
           <SymbolView accessibilityElementsHidden importantForAccessibility="no" name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} size={21} tintColor={theme.inputPlaceholder} />
         </Pressable> : null}
       </View>
-      <View style={styles.filterRow}><View style={styles.filter}><ChoicePicker compact label="Store" onOpen={dismissSearch} choices={storeOptions} selectedId={activeStoreFilter} value={storeOptions.find((option) => option.id === activeStoreFilter)?.label ?? 'All stores'} onSelect={(value) => { setOpenSwipeId(null); setStoreFilter(value); }} /></View><View style={styles.filter}><ChoicePicker compact label="Sort" onOpen={dismissSearch} choices={sortOptions} selectedId={sort} value={sortOptions.find((option) => option.id === sort)?.label ?? 'Recently added'} onSelect={(value) => { setOpenSwipeId(null); setSort(value as SortKey); }} /></View></View>
+      <View style={styles.filterRow}><View style={styles.filter}><ChoicePicker compact label="Store" onOpen={dismissSearch} choices={storeOptions} value={storeSummary} accessibilityValueLabel={storeLabels.length > 2 ? storeLabels.join(', ') : undefined}
+        multiple={{ selected: storeFilter, resetId: 'all', onApply: (ids) => { setOpenSwipeId(null); setStoreFilter(ids); } }} /></View><View style={styles.filter}><ChoicePicker compact label="Sort" onOpen={dismissSearch} choices={sortOptions} selectedId={sort} value={sortOptions.find((option) => option.id === sort)?.label ?? 'Recently added'} onSelect={(value) => { setOpenSwipeId(null); setSort(value as SortKey); }} /></View></View>
       <View style={styles.sectionHeader}><ThemedText accessibilityRole="header" style={visualStyles.sectionTitle}>To buy</ThemedText><ThemedText testID="shopping-to-buy-count" themeColor="textSecondary">{toBuy.length}</ThemedText></View>
       {loading && items.length === 0 ? <ActivityIndicator accessibilityLabel="Loading shopping list" color={theme.activity} /> : null}
       {error ? <View style={styles.message}><ThemedText accessibilityRole="alert" themeColor="error">{error}</ThemedText><PrimaryButton onPress={() => { setOpenSwipeId(null); void refresh(); }} title="Retry" /></View> : null}
@@ -317,29 +389,54 @@ export default function ShoppingListScreen() {
           setActionError(reason instanceof Error ? reason.message : 'We couldn’t add this Catalog item. Please try again.');
         }).finally(() => { if (scopeRef.current === scope) setRetryingCreatedItem(false); });
       }} title={retryingCreatedItem ? 'Adding…' : `Retry adding ${failedCreatedItem.item.name}`} /> : null}
-      {!searching && !loading && !error && toBuy.length === 0 ? <ThemedText themeColor="textSecondary">{activeStoreFilter === 'all' ? 'Nothing to buy yet. Add items from your Catalog.' : 'No items to buy for this store.'}</ThemedText> : null}
+      {!searching && !loading && !error && toBuy.length === 0 ? <ThemedText themeColor="textSecondary">{!storeFilter.length ? 'Nothing to buy yet. Add items from your Catalog.' : 'No items to buy for the selected stores.'}</ThemedText> : null}
       {searching && !loading && !error && filtered.length === 0 ? <View style={styles.message}>
-        <ThemedText themeColor="textSecondary">No items match your search.</ThemedText>
-        {activeStoreFilter !== 'all' ? <ThemedText themeColor="textSecondary">Try another name or change the Store filter.</ThemedText> : null}
+        <ThemedText themeColor="textSecondary">No items on your Shopping list match this search.</ThemedText>
+        {storeFilter.length > 0 ? <ThemedText themeColor="textSecondary">Try another name or change the Store filter.</ThemedText> : null}
       </View> : null}
+      {hiddenMatches > 0 ? <SecondaryButton title="Show matching items from all stores" onPress={() => setStoreFilter([])} /> : null}
       {renderSectionRows(toBuy, 'needed')}
       {searching ? <View style={styles.sectionHeader}><ThemedText accessibilityRole="header" style={visualStyles.sectionTitle}>Purchased</ThemedText><ThemedText testID="shopping-purchased-count" themeColor="textSecondary">{purchased.length}</ThemedText></View>
         : <Pressable accessibilityRole="button" accessibilityState={{ expanded: purchasedExpanded }} onPress={() => { setOpenSwipeId(null); setPurchasedExpanded((value) => !value); }} style={styles.sectionHeader}><ThemedText accessibilityRole="header" style={visualStyles.sectionTitle}>Purchased</ThemedText><View style={styles.purchasedHeaderRight}><ThemedText testID="shopping-purchased-count" themeColor="textSecondary">{purchased.length}</ThemedText><ExpansionChevron expanded={purchasedExpanded} /></View></Pressable>}
       {showPurchased ? renderSectionRows(purchased, 'purchased') : null}
       {!searching && purchasedExpanded && !purchased.length && items.length ? <ThemedText themeColor="textSecondary">No purchased items yet.</ThemedText> : null}
       {!searching && !loading && !error && items.length === 0 ? <ThemedText themeColor="textSecondary" style={styles.empty}>Your shared Shopping list is ready for Catalog items.</ThemedText> : null}
+      {addNotice ? <View style={[styles.message, styles.searchNotice, { backgroundColor: theme.surfaceSelected }]}>
+        <ThemedText accessibilityLiveRegion="polite">{addNotice.name}{addNotice.outcome === 'already-needed' ? ' is already on Shopping.' : ' added to Shopping.'}{noticeHidden ? ' Hidden by your Store filter.' : ''}</ThemedText>
+        {noticeHidden ? <SecondaryButton title="Show all stores" onPress={() => setStoreFilter([])} /> : null}
+        {noticeHidden ? <SecondaryButton title="Dismiss confirmation" onPress={() => setAddNotice(null)} /> : null}
+      </View> : null}
+      {searching ? <View style={styles.message} testID="shopping-catalog-search-results">
+        <ThemedText accessibilityRole="header" style={visualStyles.sectionTitle}>Add from Catalog</ThemedText>
+        {catalog.loading ? <ActivityIndicator accessibilityLabel="Searching Catalog" color={theme.activity} /> : null}
+        {catalog.error ? <View style={styles.message}><ThemedText accessibilityRole="alert" themeColor="error">{catalog.error}</ThemedText><SecondaryButton title="Retry Catalog search" onPress={() => void catalog.retry()} /></View> : null}
+        {catalogResults.map((item) => <View key={item.id} style={[styles.catalogResult, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.catalogResultRow}>
+            <View style={styles.itemCopy}><ThemedText style={styles.itemName}>{item.name}</ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.itemSubtitle}>{[item.item_type === 'food' ? 'Food' : 'Household', item.category_name, item.shopping_unit_label, item.preferred_store_name].filter(Boolean).join(' · ')}</ThemedText>
+            </View>
+            {can('shopping.add') ? <SecondaryButton title={addingCatalogIds.has(item.id) ? 'Adding…' : 'Add'} accessibilityLabel={`Add ${item.name} from Catalog`} disabled={Boolean(clearing) || addingCatalogIds.has(item.id)} onPress={() => void addSearchItem(item.id, item.name)} /> : null}
+          </View>
+        </View>)}
+        {!catalog.loading && !catalog.error && catalog.loaded && catalogResults.length === 0 ? <ThemedText themeColor="textSecondary">{catalogMatches.length ? 'Matching Catalog items are already on your Shopping list.' : 'No matching items in Catalog.'}</ThemedText> : null}
+        {!catalog.loading && !catalog.error && catalog.loaded && catalogMatches.length === 0 && can('shopping.add') && can('catalog.items.create') ? <SecondaryButton title={`Create “${search.trim()}” in Catalog`} accessibilityLabel="Create item in Catalog" disabled={Boolean(clearing)} onPress={createFromSearch} /> : null}
+      </View> : null}
+      {Object.entries(addErrors).map(([id, message]) => <ThemedText key={id} accessibilityRole="alert" themeColor="error">{message} Use Add to retry.</ThemedText>)}
       {clearNotice ? <ThemedText accessibilityLiveRegion="polite">{clearNotice}</ThemedText> : null}
       {items.length > 0 ? <View style={styles.clearActions}>
         <ThemedText themeColor="textSecondary">Applies to all stores, including hidden items.</ThemedText>
         {items.some((item) => item.is_checked) ? <PermissionGate action="shopping.clear_purchased"><Pressable accessibilityRole="button" accessibilityLabel="Clear purchased items" accessibilityState={{ disabled: bulkDisabled }} disabled={bulkDisabled} onPress={() => clearList('purchased')} style={[styles.clearAction, { borderColor: theme.border, opacity: bulkDisabled ? 0.5 : 1 }]}><ThemedText themeColor="error">{clearing === 'purchased' ? 'Clearing…' : 'Clear purchased items'}</ThemedText></Pressable></PermissionGate> : null}
         <PermissionGate action="shopping.clear_all"><Pressable accessibilityRole="button" accessibilityLabel="Clear entire list" accessibilityState={{ disabled: bulkDisabled }} disabled={bulkDisabled} onPress={() => clearList('all')} style={[styles.clearAction, { borderColor: theme.border, opacity: bulkDisabled ? 0.5 : 1 }]}><ThemedText themeColor="error">{clearing === 'all' ? 'Clearing…' : 'Clear entire list'}</ThemedText></Pressable></PermissionGate>
       </View> : null}
-      {Platform.OS === 'web' ? <PrimaryButton disabled={loading} onPress={() => { setOpenSwipeId(null); void refresh(); }} title={loading ? 'Refreshing…' : 'Refresh'} /> : null}
+      {Platform.OS === 'web' ? <PrimaryButton disabled={loading} onPress={() => void refreshAll()} title={loading ? 'Refreshing…' : 'Refresh'} /> : null}
     </View>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
+  searchNotice: { borderRadius: 12, padding: 12 },
+  catalogResult: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8 },
+  catalogResultRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   itemGroups: { gap: 14 },
   itemGroup: { gap: 6 },
   groupHeading: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 4, paddingVertical: 6 },

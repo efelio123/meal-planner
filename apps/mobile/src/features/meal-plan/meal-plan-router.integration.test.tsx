@@ -350,7 +350,7 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('button', { name: `Edit ${title}, ${slotLabel}` });
     expect(screen.getByText('Friday dinner')).toBeTruthy();
-    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'special', expect.objectContaining({ expected_revision: 1, recipe_id: null, entry_type: kind, detail: 'Friday dinner' }));
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'special', expect.objectContaining({ expected_revision: 1, recipe_id: null, entry_type: kind, detail: 'Friday dinner' }), expect.objectContaining({ id: expect.any(String) }));
     await reveal('special');
     await fireEvent.press(screen.getByRole('button', { name: new RegExp(`Remove ${title}, ${slotLabel}`) }));
     await screen.findByRole('button', { name: `Add ${slotLabel}` });
@@ -373,12 +373,11 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Edit Leftovers, Dinner' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Choose a recipe' }));
-    await fireEvent.press(await screen.findByRole('radio', { name: /Soup/ }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Replace meal with Soup' }));
     await screen.findByRole('button', { name: 'Edit Soup, Dinner' });
     expect(mockedApi.updateMealPlanEntry).toHaveBeenLastCalledWith(expect.any(Function), household.id, 'switch', {
       planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-soup', expected_revision: 2,
-    });
+    }, expect.objectContaining({ id: expect.any(String) }));
   });
 
   it('adds the special entry to the selected day and slot once, and keeps failure retryable', async () => {
@@ -404,6 +403,27 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(2);
   });
 
+  it('adds a tapped recipe only once while a request is pending and supports retry after failure', async () => {
+    const pending = deferred<{ entry: MealPlanEntry }>();
+    mockedApi.createMealPlanEntry.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ entry: planned('retry-recipe', 'dinner') });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await waitForLoadedPlan();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
+    const add = await screen.findByRole('button', { name: 'Add Soup' });
+    await fireEvent.press(add);
+    await fireEvent.press(add);
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(1);
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, {
+      planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-soup',
+    });
+    await act(async () => { pending.reject(new Error('offline')); });
+    await screen.findByText('We couldn’t add this meal. Please try again.');
+    expect(rendered.getPathname()).toBe('/plan/sheet/add');
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry adding meal' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/plan'));
+    expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(2);
+  });
+
   it('does not navigate away from a new page when a dismissed quick-add finishes late', async () => {
     const pending = deferred<{ entry: MealPlanEntry }>();
     mockedApi.createMealPlanEntry.mockReturnValueOnce(pending.promise);
@@ -418,7 +438,7 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.createMealPlanEntry).toHaveBeenCalledTimes(1);
   });
 
-  it('starts at Plan, stacks a day picker, preserves the add draft, and returns from recipe creation to the same sheet', async () => {
+  it('prefills a searched recipe name and automatically adds the created recipe to the retained day and slot', async () => {
     const withNewEntry: MealPlanWeek = { ...emptyWeek(), entries: [{
       id: 'entry-new', planned_for: '2026-10-06', meal_slot: 'dinner', recipe_id: 'recipe-new', edit_revision: 1,
       recipe_name: 'New Household Soup', cover_kind: 'initials', cover_emoji: null, ingredient_count: 1,
@@ -439,7 +459,7 @@ describe('meal planning through the Expo Router', () => {
     expect(mockedApi.mealPlan).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
-    await screen.findByRole('radio', { name: /Soup/u });
+    await screen.findByRole('button', { name: 'Add Soup' });
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
     await fireEvent.press(screen.getByRole('button', { name: 'Monday, October 5' }));
     expect(await screen.findByText('Choose a day')).toBeTruthy();
@@ -447,8 +467,15 @@ describe('meal planning through the Expo Router', () => {
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
     expect(screen.getByText('Tuesday, October 6')).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'Dinner' }));
+    await fireEvent.changeText(within(screen.getByTestId('meal-plan-add-sheet')).getByLabelText('Search recipes'), 'New Household Soup');
+    const footer = screen.getByTestId('meal-plan-add-footer');
+    expect(footer.props.collapsable).toBe(false);
+    expect(within(footer).getByRole('button', { name: 'Create a new recipe' })).toBeTruthy();
+    expect(within(screen.getByTestId('meal-plan-add-scroll')).queryByRole('button', { name: 'Create a new recipe' })).toBeNull();
+
     await fireEvent.press(screen.getByRole('button', { name: 'Create a new recipe' }));
     expect(await screen.findByLabelText('Recipe name')).toBeTruthy();
+    expect(screen.getByLabelText('Recipe name').props.value).toBe('New Household Soup');
     expect(rendered.getPathname()).toBe('/plan/recipe-create');
     await fireEvent.changeText(screen.getByLabelText('Recipe name'), 'New Household Soup');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Add ingredient' })[0]);
@@ -458,12 +485,6 @@ describe('meal planning through the Expo Router', () => {
     await fireEvent.changeText(await screen.findByLabelText('Ingredient amount'), '1');
     await fireEvent.press(screen.getAllByRole('button', { name: 'Add ingredient' })[0]);
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('radio', { name: /New Household Soup/u })).toBeTruthy();
-    expect(rendered.getPathname()).toBe('/plan/sheet/add');
-    expect(screen.getByText('Tuesday, October 6')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Dinner' }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByRole('radio', { name: /New Household Soup/u }).props.accessibilityState.selected).toBe(true);
-    await fireEvent.press(screen.getByRole('button', { name: 'Add meal' }));
     await waitFor(() => expect(mockedApi.createMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, {
       planned_for: '2026-10-06', meal_slot: 'dinner', recipe_id: 'recipe-new',
     }));
@@ -800,14 +821,13 @@ describe('meal planning through the Expo Router', () => {
     await screen.findByText('Plan');
     await waitForLoadedPlan();
     await fireEvent.press(screen.getByRole('button', { name: 'Add Dinner' }));
-    await screen.findByRole('radio', { name: /Soup/u });
-    await fireEvent.press(screen.getByRole('radio', { name: /Soup/u }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Add meal' }));
+    await screen.findByRole('button', { name: 'Add Soup' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Add Soup' }));
 
     expect(await screen.findByText('That day and meal already has a planned recipe.')).toBeTruthy();
     expect(rendered.getPathname()).toBe('/plan/sheet/add');
-    expect(screen.getByRole('radio', { name: /Soup/u }).props.accessibilityState.selected).toBe(true);
-    expect(screen.getByRole('button', { name: 'Add meal' }).props.accessibilityState?.disabled).not.toBe(true);
+    expect(screen.getByRole('button', { name: 'Add Soup' }).props.accessibilityState.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Retry adding meal' }).props.accessibilityState?.disabled).not.toBe(true);
   });
 
   it('keeps Edit meal open with a safe error when saving fails', async () => {
@@ -828,6 +848,46 @@ describe('meal planning through the Expo Router', () => {
     expect(rendered.getPathname()).toBe('/plan/sheet/edit');
   });
 
+  it('saves a replacement recipe once per tap sequence and retains the chosen recipe for retry', async () => {
+    const entry = planned('replace-entry', 'dinner');
+    const pending = deferred<{ entry: MealPlanEntry }>();
+    mockedApi.mealPlan.mockResolvedValue({ ...emptyWeek(), entries: [entry] });
+    mockedApi.recipes.mockResolvedValue({ recipes: [recipe(), recipe({ id: 'recipe-stew', name: 'Stew' })] });
+    mockedApi.updateMealPlanEntry.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ entry: { ...entry, entry_type: 'recipe', recipe_id: 'recipe-stew', detail: null, edit_revision: 2 } });
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit Soup, Dinner' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Change recipe' }));
+    const replace = await screen.findByRole('button', { name: 'Replace meal with Stew' });
+    await fireEvent.press(replace);
+    await fireEvent.press(replace);
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledTimes(1);
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'replace-entry', {
+      planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-stew', expected_revision: 1,
+    }, expect.objectContaining({ id: expect.any(String) }));
+    await act(async () => { pending.reject(new Error('offline')); });
+    await screen.findByText('We couldn’t save this meal. Please try again.');
+    expect(rendered.getPathname()).toBe('/plan/sheet/edit');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/plan'));
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores late replacement navigation after the user leaves the edit sheet', async () => {
+    const entry = planned('late-replace', 'dinner');
+    const pending = deferred<{ entry: MealPlanEntry }>();
+    mockedApi.mealPlan.mockResolvedValue({ ...emptyWeek(), entries: [entry] });
+    mockedApi.updateMealPlanEntry.mockReturnValueOnce(pending.promise);
+    const rendered = await renderRouter(`${process.cwd()}/src/app`, { initialUrl: '/' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit Soup, Dinner' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Change recipe' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Replace meal with Soup' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => { router.navigate('/recipes'); });
+    await act(async () => { pending.resolve({ entry: { ...entry, edit_revision: 2 } }); });
+    expect(rendered.getPathname()).toBe('/recipes');
+    expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledTimes(1);
+  });
+
   it('edits a planned occurrence and confirms removal without touching the recipe', async () => {
     const plannedEntry: MealPlanEntry = {
       id: 'entry-existing', planned_for: '2026-10-05', meal_slot: 'dinner', recipe_id: 'recipe-soup', edit_revision: 1,
@@ -846,11 +906,10 @@ describe('meal planning through the Expo Router', () => {
     expect(await screen.findByText('Edit meal')).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'Breakfast' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Change recipe' }));
-    await fireEvent.press(screen.getByRole('radio', { name: /Stew/u }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Replace meal with Stew' }));
     await waitFor(() => expect(mockedApi.updateMealPlanEntry).toHaveBeenCalledWith(expect.any(Function), household.id, 'entry-existing', expect.objectContaining({
       planned_for: '2026-10-05', meal_slot: 'breakfast', recipe_id: 'recipe-stew', expected_revision: 1,
-    })));
+    }), expect.objectContaining({ id: expect.any(String) })));
     expect(await screen.findByRole('button', { name: 'Edit Stew, Breakfast' })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Edit Stew, Breakfast' }));
@@ -1135,7 +1194,7 @@ describe('meal planning through the Expo Router', () => {
     mockedStorage.getItem.mockImplementation(async (key) => key.startsWith('calendar-v1.') ? null : household.id);
     const available = jest.spyOn(nativeCalendar, 'available').mockReturnValue(true);
     const permission = jest.spyOn(nativeCalendar, 'permission').mockResolvedValue();
-    const destinations = jest.spyOn(nativeCalendar, 'destinations').mockResolvedValue([{ id: 'shared', title: 'Family', source: 'Google', local: false }]);
+    const destinations = jest.spyOn(nativeCalendar, 'destinations').mockResolvedValue([{ id: 'shared', title: 'Family', source: 'Google', sourceId: 'google-account', local: false }]);
     const create = jest.spyOn(nativeCalendar, 'createDestination');
     const calendar = jest.spyOn(api, 'calendarStatus').mockResolvedValue({ manager_membership_id: 'manager', manager_name: 'Household Owner', is_manager: true, enabled: false, revision: 1, binding_id: '11111111-1111-4111-8111-111111111111', writer_linked: false, recovery_required: false, writer_label: null, writer_id: null, run_pending: false, last_success_at: null, time_zone: household.time_zone, breakfast_time: '08:00', lunch_time: '12:00', dinner_time: '18:00', duration_minutes: 60 });
     const members = jest.spyOn(api, 'householdMembers').mockResolvedValue({ members: [] });

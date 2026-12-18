@@ -199,3 +199,66 @@ workspace, prior signed-app recovery archive and guarded route/tunnel cleanup ar
 prepared. Consumer signing is awaiting Xcode account/profile refresh; no phone
 update or widget connection is claimed. See `widget-phone-review.md` for the
 current boundary, prepared artifacts, signing evidence and acceptance steps.
+
+## Today and midnight rollover — November 3
+
+Resolve Today from ISO dates in the household snapshot time zone. Manual date
+selection lasts through that household day; tab switching preserves it and next
+midnight returns to Today. Ignore legacy undated indices. Cached weeks without
+Today show an update hint. Preserve shopping paging and expiry/session fences.
+iOS prepares midnight/expiry timeline entries; Android schedules local date-only
+work and handles system date/time/time-zone updates. OS delivery timing remains
+platform controlled; no minute polling or exact-alarm permission is introduced.
+
+**13 iOS XCTest cases** and **8 Android instrumentation cases** pass on owned
+isolated simulator/emulator devices, covering midnight/offline/manual selection,
+reordered week, timezone/DST, stale week, expiry and existing pending-data/scope
+protections. The real iOS extension and Android renderer/test app compile. Owned
+test devices are stopped; existing user simulators/phones/family DB are preserved.
+Physical overnight/geometry review is unrun; signed delivery follows separately.
+
+Signed Release `be95b2b` compiles and passes both iPhone profiles/signatures and
+app/extension date-selection marker verification. The installer is retained on
+the Mac. Both phones are unavailable, so installation and overnight/geometry
+acceptance remain pending; active family phone records are unchanged.
+
+Felipe subsequently makes his phone available and authorizes its update. Signed
+source `be95b2b` is rechecked against the retained JS digest and strict app/extension
+signature, then installed in place and launched successfully on his iPhone.
+Family health passes and private per-phone provenance is updated. Loryn remains
+on `2622b77`; no update to her phone is requested in this follow-up. Physical setup
+popup, navigation/trigger behavior and overnight widget review remain pending.
+
+## Automatic availability — November 3
+
+Approved plan: `docs/plans/widgets-default-availability.md`. Widgets prepare
+without Profile setup for the signed-in authorized household on supported HTTPS
+native builds. Ignore retired opt-in preferences; do not reset bindings/outboxes.
+Profile retains Refresh/status, pending work, protected reconnect and explicit OS
+placement. No Enable/Turn off controls remain. Token renewal retains controller
+identity and ordinary startup does not duplicate a registration request.
+
+162 targeted tests across 8 suites pass (7/157 initially plus the corrected new
+page suite's 5), TypeScript and source ESLint pass. The first page test mock factory
+needed a Jest-compatible local require; no product change was needed for that
+failure. No native-code, entitlement, dependency, API/schema or DB changes. Previous
+native tests are historical. Physical first-use/normal refresh, page layout and
+OS placement review still need the signed update. No real household widget state
+is reset during validation; first-use/legacy preference cases use isolated mocks.
+
+Signed phone delivery: source `8f26cad` is transferred as three hash-verified
+production widget files over the verified picker/calendar baseline. The previous
+signed artifact is retained; native projects/dependencies and the family API/DB
+are unchanged. Signed Release compilation, strict app/extension signatures,
+Felipe profile/storage entitlements, embedded family origin and automatic-widget
+JS markers pass. Retired Enable/Turn off strings are absent from the bundle.
+
+The update installs in place and launches on Felipe's iPhone. Family health passes,
+private per-phone provenance is updated and the completed build job is removed.
+Loryn remains on `2622b77`; no installation is requested/performed for her here.
+Physical automatic-availability/Profile layout/OS placement review is pending.
+No family binding/outbox is reset to simulate first use. No push/merge performed.
+
+Felipe subsequently reports the automatic-widget update looks good. Record his
+review acceptance on the installed `8f26cad` iPhone build. This does not imply a
+fresh-account physical test, Android acceptance, or Loryn's deferred update.

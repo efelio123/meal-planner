@@ -166,6 +166,7 @@ class CatalogItemCreateRequest(BaseModel):
     category_id: UUID | None = None
     shopping_unit_code: str | None = Field(default=None, max_length=40)
     custom_shopping_unit_id: UUID | None = None
+    store_section_id: UUID | None = None
     preferred_store_id: UUID | None = None
     recipe_measurement_dimension: RecipeDimension | None = None
     recipe_measurement_unit_code: str | None = Field(default=None, max_length=40)
@@ -177,6 +178,7 @@ class CatalogItemUpdateRequest(BaseModel):
     category_id: UUID | None = None
     shopping_unit_code: str | None = Field(default=None, max_length=40)
     custom_shopping_unit_id: UUID | None = None
+    store_section_id: UUID | None = None
     preferred_store_id: UUID | None = None
     recipe_measurement_dimension: RecipeDimension | None = None
     recipe_measurement_unit_code: str | None = Field(default=None, max_length=40)
@@ -366,7 +368,12 @@ def delete_catalog_category(
 
 @app.get("/v1/households/{household_id}/catalog/stores", tags=["catalog"])
 def get_catalog_stores(household_id: UUID, user: User) -> dict:
-    return {"stores": catalog.list_stores(user, str(household_id))}
+    return {"stores": catalog.list_stores(user, str(household_id)), "sections": catalog.list_sections(user, str(household_id))}
+
+
+@app.post("/v1/households/{household_id}/catalog/store-sections", status_code=status.HTTP_201_CREATED, tags=["catalog"])
+def post_store_section(household_id: UUID, payload: CatalogChoiceCreateRequest, user: User) -> dict:
+    return {"section": catalog.create_section(user, str(household_id), payload.name)}
 
 
 @app.post("/v1/households/{household_id}/catalog/stores", status_code=status.HTTP_201_CREATED, tags=["catalog"])
@@ -703,3 +710,10 @@ def calendar_finish(household_id: UUID, payload: CalendarRunFinish, user: Annota
 from meal_planner_api.widget_routes import router as widget_router
 
 app.include_router(widget_router)
+
+
+from meal_planner_api.account_deletion_routes import AccountCORSMiddleware
+from meal_planner_api.account_deletion_routes import router as account_router
+
+app.include_router(account_router)
+app.add_middleware(AccountCORSMiddleware)

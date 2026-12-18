@@ -6,6 +6,11 @@ lab; consumer-app configuration/dependencies and the family trial remain unchang
 Branch: `codex/home-screen-widgets-plan`, from calendar checkpoint `c0780de`.
 Calendar phone acceptance remains pending and is not replaced by this work.
 
+November 3 behavior update: Felipe approves widgets being available automatically,
+without an app-level Enable/Turn off setting. OS Home Screen placement stays
+manual; Profile retains Refresh/status and protected recovery. The approved
+follow-up `widgets-default-availability.md` supersedes the earlier opt-in wording.
+
 ## Goal and preserved request
 
 Felipe requested a small widget showing the unpurchased Shopping count, and

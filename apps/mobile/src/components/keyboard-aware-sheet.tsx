@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { Keyboard, Platform, StyleSheet, View, type KeyboardEvent, type ViewInstance, type ViewProps } from 'react-native';
+import { Keyboard, Platform, StyleSheet, View, useWindowDimensions, type KeyboardEvent, type ViewInstance, type ViewProps } from 'react-native';
 
 /** Uses window coordinates, including the sheet's position and current detent. */
 export function sheetKeyboardOverlap(sheetTop: number, sheetHeight: number, keyboardTop: number): number {
@@ -7,7 +7,8 @@ export function sheetKeyboardOverlap(sheetTop: number, sheetHeight: number, keyb
 }
 
 /** One measured keyboard owner for bounded scrolling content. Inline inputs opt in only while focused. */
-export function KeyboardAwareSheet({ children, enabled = true, style, ...props }: PropsWithChildren<Omit<ViewProps, 'onLayout'> & { enabled?: boolean }>) {
+export function KeyboardAwareSheet({ children, enabled = true, bottomAnchored = false, style, ...props }: PropsWithChildren<Omit<ViewProps, 'onLayout'> & { enabled?: boolean; bottomAnchored?: boolean }>) {
+  const { height: windowHeight } = useWindowDimensions();
   const frame = useRef<ViewInstance>(null);
   const keyboardTop = useRef<number | null>(null);
   const active = useRef(true);
@@ -19,10 +20,15 @@ export function KeyboardAwareSheet({ children, enabled = true, style, ...props }
     if (top === null) { setOverlap(0); return; }
     frame.current?.measureInWindow((_x, y, _width, height) => {
       if (active.current && generation === measurement.current && keyboardTop.current === top) {
-        setOverlap(sheetKeyboardOverlap(y, height, top));
+        // Fabric can measure a native modal in its container's coordinates,
+        // omitting UIKit's sheet origin. Compact iOS form sheets end at the
+        // window bottom; derive that origin from live sizes, not fixed offsets.
+        const sheetTop = bottomAnchored && Platform.OS === 'ios' && !Platform.isPad
+          ? Math.max(0, windowHeight - height) : y;
+        setOverlap(sheetKeyboardOverlap(sheetTop, height, top));
       }
     });
-  }, []);
+  }, [bottomAnchored, windowHeight]);
 
   useEffect(() => {
     active.current = enabled;
@@ -44,6 +50,7 @@ export function KeyboardAwareSheet({ children, enabled = true, style, ...props }
       Keyboard.addListener('keyboardDidHide', hide),
       ...(Platform.OS === 'ios' ? [
         Keyboard.addListener('keyboardWillChangeFrame', update),
+        Keyboard.addListener('keyboardDidChangeFrame', update),
         Keyboard.addListener('keyboardWillHide', hide),
       ] : []),
     ];

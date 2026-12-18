@@ -102,6 +102,13 @@ For this SDK migration, also follow https://docs.expo.dev/router/migrate/sdk-57-
   destructive action. Household, user, or session changes must clear the
   sheet flow and ignore stale results. Provide a usable explicit close path on
   web, where native drag behavior cannot be assumed.
+- In a compact iPhone native form sheet, Fabric measurements can omit UIKit's
+  modal origin while keyboard events use window coordinates. For bottom-aligned
+  fixed-footer unit flows, reuse KeyboardAwareSheet's explicit bottomAnchored
+  mode so live window/sheet sizes share the keyboard coordinate space. Do not
+  apply that mode to inline tab content or centered iPad sheets. Check both the
+  search footer and custom-entry confirmation with the keyboard/prediction bar
+  open; moving a footer or passing structure tests does not verify clearance.
 - After the intended implementation is complete, verify these behaviors on a
   device as well as in route/state tests. Automated tests alone do not prove
   native presentation, drag feel, keyboard placement, or visual fidelity.

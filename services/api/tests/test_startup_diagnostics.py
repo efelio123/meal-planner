@@ -89,6 +89,9 @@ def test_profile_fetch_timing_logs_no_profile_values(
 
 
 class FakeResult:
+    def scalar_one(self):
+        return False
+
     def mappings(self):
         return self
 
@@ -102,6 +105,9 @@ class FakeConnection:
 
 
 class FakeEngine:
+    def connect(self):
+        return self.begin()
+
     @contextmanager
     def begin(self):
         yield FakeConnection()

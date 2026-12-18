@@ -1,5 +1,6 @@
 import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
+import { CalendarPermissionError } from './calendar-errors';
 import type { NativeCalendarAdapter, NativeDestination, NativeEvent, ProjectedMeal } from './types';
 
 type CalendarModule = typeof import('expo-calendar');
@@ -18,7 +19,7 @@ const record = (event: import('expo-calendar').ExpoCalendarEvent): NativeEvent =
   timeZone: event.timeZone, allDay: event.allDay, hasAlarms: Boolean(event.alarms?.length),
 });
 function destination(item: import('expo-calendar').ExpoCalendar): NativeDestination {
-  return { id: item.id, title: item.title, source: item.source?.name ?? 'Calendar',
+  return { id: item.id, title: item.title, source: item.source?.name ?? 'Calendar', sourceId: item.source?.id,
     local: Platform.OS === 'android' ? Boolean(item.source?.isLocalAccount) : item.source?.type === 'local' };
 }
 async function eventDetails(calendarId: string, meal: ProjectedMeal, notes: string) {
@@ -28,16 +29,19 @@ async function eventDetails(calendarId: string, meal: ProjectedMeal, notes: stri
     timeZone: meal.time_zone, notes, allDay: false, alarms: [],
     ...(target.allowedAvailabilities?.includes(C.Availability.FREE) ? { availability: C.Availability.FREE } : {}) };
 }
-export const nativeCalendar: NativeCalendarAdapter = {
+// Injectable SDK boundary lets native mapping/permission calls be exercised without
+// loading an unavailable phone module in Jest; production retains its guarded lazy import.
+export function createNativeCalendarAdapter(loadCalendar: () => Promise<CalendarModule> = calendar): NativeCalendarAdapter {
+  return {
   available: calendarAvailable,
   async permission(request = false) {
-    const C = await calendar();
+    const C = await loadCalendar();
     const access = request ? await C.requestCalendarPermissions(false) : await C.getCalendarPermissions(false);
-    if (!access.granted) throw new Error('Full calendar access is needed to update and remove synced meals. Allow Calendar access in your phone settings, then retry.');
+    if (!access.granted) throw new CalendarPermissionError();
   },
-  async destinations() { const C = await calendar(); return (await C.getCalendars(C.EntityTypes.EVENT)).filter((c) => c.allowsModifications).map(destination); },
+  async destinations() { const C = await loadCalendar(); return (await C.getCalendars(C.EntityTypes.EVENT)).filter((c) => c.allowsModifications).map(destination); },
   async createDestination(title, sourceCalendarId, color) {
-    const C = await calendar();
+    const C = await loadCalendar();
     if (Platform.OS === 'android') {
       // Apps cannot create provider-synced accounts. Explicitly disclose local-only creation.
       return destination(await C.createCalendar({ title, name: 'meal-planner', color,
@@ -49,9 +53,9 @@ export const nativeCalendar: NativeCalendarAdapter = {
     return destination(await C.createCalendar({ title, entityType: C.EntityTypes.EVENT,
       sourceId: source.source.id, color: color ?? source.color }));
   },
-  async list(id, start, end) { const C = await calendar(); return (await (await C.ExpoCalendar.get(id)).listEvents(new Date(start), new Date(end))).map(record); },
+  async list(id, start, end) { const C = await loadCalendar(); return (await (await C.ExpoCalendar.get(id)).listEvents(new Date(start), new Date(end))).map(record); },
   async get(id) {
-    const C = await calendar();
+    const C = await loadCalendar();
     try { return record(await C.ExpoCalendarEvent.get(id)); }
     catch (error) {
       // Permission/network/provider failures are never mistaken for an absent event.
@@ -59,7 +63,9 @@ export const nativeCalendar: NativeCalendarAdapter = {
       throw error;
     }
   },
-  async create(id, meal, notes) { const C = await calendar(); return record(await (await C.ExpoCalendar.get(id)).createEvent(await eventDetails(id, meal, notes))); },
-  async update(id, meal, notes) { const C = await calendar(); const event = await C.ExpoCalendarEvent.get(id); await event.update(await eventDetails(event.calendarId, meal, notes)); },
-  async remove(id) { const C = await calendar(); await (await C.ExpoCalendarEvent.get(id)).delete(); },
-};
+  async create(id, meal, notes) { const C = await loadCalendar(); return record(await (await C.ExpoCalendar.get(id)).createEvent(await eventDetails(id, meal, notes))); },
+  async update(id, meal, notes) { const C = await loadCalendar(); const event = await C.ExpoCalendarEvent.get(id); await event.update(await eventDetails(event.calendarId, meal, notes)); },
+  async remove(id) { const C = await loadCalendar(); await (await C.ExpoCalendarEvent.get(id)).delete(); },
+  };
+}
+export const nativeCalendar = createNativeCalendarAdapter();

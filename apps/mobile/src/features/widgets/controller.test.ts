@@ -1,4 +1,4 @@
-import { WidgetController, widgetPreferenceKey } from './controller';
+import { WidgetController } from './controller';
 import { parseWidgetStatus, widgetScopeKey, widgetSessionKey, type NativeWidgetModule, type WidgetSettings } from './native-adapter';
 import { ThemePalettes } from '@/constants/theme';
 
@@ -10,10 +10,9 @@ function setup() {
   const scope = widgetScopeKey(session, 'local-test-user', 'test-home');
   const settings: WidgetSettings = { scope, api_origin: 'https://fixture.invalid', user_id: 'local-test-user', household_id: 'test-home', week_start: 1, theme: ThemePalettes.apricot };
   const bridge: NativeWidgetModule = { verifySession: jest.fn(), activateScope: jest.fn(), status: jest.fn(() => nativeState()), connect: jest.fn(async () => nativeState()), refresh: jest.fn(async () => nativeState()), disable: jest.fn(async () => nativeState({ enabled: false })) };
-  const storage = { getItem: jest.fn(async () => 'true'), setItem: jest.fn(async () => undefined) };
-  const token = jest.fn(async () => 'fictional-clerk-authority');
-  const controller = new WidgetController('test-user', scope, bridge, storage, token, () => settings);
-  return { controller, bridge, storage, token, settings, scope };
+  const token = jest.fn(async (): Promise<string | null> => 'fictional-clerk-authority');
+  const controller = new WidgetController(scope, bridge, token); controller.updateSettings(settings);
+  return { controller, bridge, token, settings, scope };
 }
 test('secure scope keys distinguish session, user, household and API', () => {
   const a = widgetSessionKey('https://one.invalid', 'user', 'session');
@@ -28,7 +27,9 @@ test('app authority is not serialized in native metadata', async () => {
   const [metadata, authority] = (d.bridge.connect as jest.Mock).mock.calls[0];
   expect(metadata).not.toContain(authority);
   expect(JSON.parse(metadata).theme).toEqual(ThemePalettes.apricot);
-  expect(d.storage.getItem).toHaveBeenCalledWith(widgetPreferenceKey('test-user'));
+  expect(d.bridge.connect).toHaveBeenCalledTimes(1);
+  expect((d.bridge.connect as jest.Mock).mock.calls[0][2]).toBe(false);
+  expect(d.bridge.disable).not.toHaveBeenCalled();
   d.controller.stop();
 });
 test('sign-out during app authority acquisition prevents the native request', async () => {
@@ -52,15 +53,50 @@ test('rapid app refreshes coalesce while preserving the final refresh', async ()
   expect(d.bridge.connect).toHaveBeenCalledTimes(2);
   d.controller.stop();
 });
-test('local disable is honored even if saving the preference fails', async () => {
-  const d = setup(); d.controller.start(); await flush();
-  d.storage.setItem.mockRejectedValueOnce(new Error('fictional storage failure'));
-  await d.controller.setEnabled(false);
-  expect(d.bridge.disable).toHaveBeenCalledWith(d.scope);
-  expect(d.controller.snapshot().enabled).toBe(false);
-  expect(d.controller.snapshot().error).toBeTruthy();
+test('automatic startup and restart preserve the native binding and pending checkoffs', async () => {
+  const d = setup(); (d.bridge.status as jest.Mock).mockReturnValue(nativeState({ pending_count: 3 }));
+  (d.bridge.connect as jest.Mock).mockResolvedValue(nativeState({ pending_count: 3 }));
+  d.controller.start(); await flush(); d.controller.stop(); d.controller.start(); await flush();
+  expect(d.bridge.connect).toHaveBeenCalledTimes(2);
+  for (const call of (d.bridge.connect as jest.Mock).mock.calls) expect(call[2]).toBe(false);
+  expect(d.bridge.disable).not.toHaveBeenCalled(); expect(d.controller.snapshot().native.pending).toBe(3);
   d.controller.stop();
 });
+test('first-use registration failure remains retryable without native reset or loss of state', async () => {
+  const d = setup(); (d.bridge.status as jest.Mock).mockReturnValue(nativeState({ enabled: false }));
+  (d.bridge.connect as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+  d.controller.start(); await flush();
+  expect(d.controller.snapshot().error).toBeTruthy();
+  await d.controller.request(); expect(d.controller.snapshot().native.enabled).toBe(true);
+  expect(d.controller.snapshot().error).toBeNull(); expect(d.bridge.disable).not.toHaveBeenCalled(); d.controller.stop();
+});
+test('a native offline result retains pending checkoffs and publishes status distinctly from errors', async () => {
+  const d = setup(); (d.bridge.connect as jest.Mock).mockResolvedValue(nativeState({ state: 'offline', pending_count: 2 }));
+  d.controller.start(); await flush();
+  expect(d.controller.snapshot().native).toMatchObject({ pending: 2, state: 'offline' });
+  expect(d.controller.snapshot().error).toBeNull(); expect(d.bridge.disable).not.toHaveBeenCalled(); d.controller.stop();
+});
+test('development effect replay starts only one native request', async () => {
+  const d = setup(); d.controller.start(); d.controller.stop(); d.controller.start(); await flush();
+  expect(d.bridge.connect).toHaveBeenCalledTimes(1); d.controller.stop();
+});
+test('uses the latest committed token on a stable controller and refreshes changed settings', async () => {
+  const d = setup(); d.controller.start(); await flush();
+  d.controller.updateTokenGetter(async () => 'renewed'); await d.controller.request();
+  expect(d.bridge.connect).toHaveBeenLastCalledWith(expect.any(String), 'renewed', false);
+  const calls = (d.bridge.connect as jest.Mock).mock.calls.length;
+  d.controller.updateSettings({ ...d.settings }); await flush(); expect(d.bridge.connect).toHaveBeenCalledTimes(calls);
+  d.controller.updateSettings({ ...d.settings, week_start: 3, theme: ThemePalettes.green }); await flush();
+  expect(JSON.parse((d.bridge.connect as jest.Mock).mock.calls.at(-1)[0])).toMatchObject({ week_start: 3, theme: ThemePalettes.green });
+  d.controller.stop();
+});
+test('missing auth or mismatched scope cannot send native authority', async () => {
+  const d = setup(); d.token.mockResolvedValue(null); d.controller.start(); await flush();
+  expect(d.bridge.connect).not.toHaveBeenCalled(); expect(d.controller.snapshot().error).toMatch(/Sign in/);
+  d.token.mockResolvedValue('restored'); d.controller.updateSettings({ ...d.settings, scope: 'stale' }); await flush();
+  expect(d.bridge.connect).not.toHaveBeenCalled(); d.controller.stop();
+});
+
 test('reconnect waits for explicit action rather than repeated refreshes', async () => {
   const d = setup(); (d.bridge.status as jest.Mock).mockReturnValue(nativeState({ needs_reconnect: true }));
   d.controller.start(); await flush(); await d.controller.request();
@@ -70,8 +106,8 @@ test('reconnect waits for explicit action rather than repeated refreshes', async
   d.controller.stop();
 });
 test('no configured native module is an available app fallback', async () => {
-  const d = setup(); const controller = new WidgetController('test-user', d.scope, null, d.storage, d.token, () => d.settings);
-  controller.start(); await flush(); await controller.setEnabled(true);
+  const d = setup(); const controller = new WidgetController(d.scope, null, d.token);
+  controller.updateSettings(d.settings); controller.start(); await flush(); await controller.request();
   expect(controller.snapshot().native.available).toBe(false);
   expect(d.token).not.toHaveBeenCalled(); controller.stop();
 });

@@ -1,0 +1,43 @@
+<section class="mp-page-intro mp-width">
+  <p class="mp-kicker">SUPPORT</p>
+  <h1>How can we help?</h1>
+  <p>A question, a problem, or an idea for making the week easier? You’re talking to Felipe, the person building Meal Planner.</p>
+</section>
+<section class="mp-support-layout mp-width">
+  <div class="mp-contact" id="contact">
+    <h2>Get in touch.</h2>
+    <p>For a problem, tell me what you were doing and what you expected to happen. Your device and app version help, too.</p>
+    <p id="support-availability" class="mp-notice">The contact form is not accepting messages during this private preview. You can still browse the help below.</p>
+    <form id="support-form" aria-label="Contact support" aria-busy="false" novalidate>
+      <fieldset>
+        <legend class="screen-reader">Your message</legend>
+        <div class="mp-form-row">
+          <div class="mp-form-field"><label for="support-name">Name <span>(optional)</span></label><input id="support-name" name="name" autocomplete="name" maxlength="80" aria-describedby="support-name-error"><p class="mp-field-error" id="support-name-error"></p></div>
+          <div class="mp-form-field"><label for="support-email">Your email</label><input id="support-email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="support-email-hint support-email-error"><small id="support-email-hint">So I can reply to you.</small><p class="mp-field-error" id="support-email-error"></p></div>
+        </div>
+        <div class="mp-form-field"><label for="support-topic">What’s it about?</label><select id="support-topic" name="topic" required aria-describedby="support-topic-error"><option value="help">Help</option><option value="problem">Report a problem</option><option value="privacy">Privacy or data request</option></select><p class="mp-field-error" id="support-topic-error"></p></div>
+        <div class="mp-form-field"><label for="support-message">Message</label><textarea id="support-message" name="message" rows="7" minlength="10" maxlength="5000" required aria-describedby="support-message-hint support-message-error"></textarea><small id="support-message-hint">Please leave out passwords, sign-in codes and private household information. Up to 5,000 characters.</small><p class="mp-field-error" id="support-message-error"></p></div>
+        <div class="mp-honeypot" aria-hidden="true"><label for="support-company">Leave this empty</label><input id="support-company" name="_gotcha" tabindex="-1" autocomplete="off"></div>
+        <div id="support-captcha" tabindex="-1" aria-label="Spam check" aria-describedby="support-captcha-error"></div>
+        <p class="mp-field-error" id="support-captcha-error"></p>
+        <p id="captcha-notice" class="mp-form-note" hidden>This form uses Google reCAPTCHA. Google’s <a href="https://policies.google.com/privacy">Privacy Policy</a> and <a href="https://policies.google.com/terms">Terms of Service</a> apply.</p>
+        <button type="submit" class="mp-button" disabled>Send message</button>
+      </fieldset>
+      <p id="support-feedback" class="mp-form-feedback" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p>
+      <noscript><p class="mp-notice">Please enable JavaScript to send a message. The help topics on this page are still available.</p></noscript>
+      <p class="mp-form-note">{{supportDisclosure}} Read our <a href="/privacy/#support-messages">Privacy Policy</a> before sending. This form does not attach app data or screenshots.</p>
+    </form>
+  </div>
+  <aside class="mp-help" aria-labelledby="help-heading">
+    <p class="mp-kicker">A FEW PLACES TO START</p>
+    <h2 id="help-heading">Need a hand?</h2>
+    <details><summary>My sign-in code hasn’t arrived.</summary><p>Check that your email is spelled correctly and look in your spam folder. If you request another code, use the newest one. Never send your code to support.</p></details>
+    <details><summary>How do we share a household?</summary><p>An owner can invite someone from the household’s settings. Accept the invitation with the email it was sent to, then choose that household in the app.</p></details>
+    <details><summary>I can’t see a Shopping change.</summary><p>Check your connection and that you’re both viewing the same household. Check the Store filter and search, too—an item may be hidden by your current view.</p></details>
+    <details><summary>My meals aren’t in my calendar.</summary><p>Open Profile → Calendar sync on the phone set up to sync. Check its permissions and destination, then use Sync now / Retry. Other household members’ changes reach the calendar when that phone next opens or refreshes the app.</p></details>
+    <details><summary>How do I add or refresh a widget?</summary><p>Add Meal Planner from your phone’s Home Screen widget picker. Open the app to sign in and choose your household. Profile → Widgets has a refresh action. Pending checkoffs need a connection before they reach your household’s list.</p></details>
+    <details><summary>What happens if I leave a household?</summary><p>Leaving a household and deleting your account are different actions. Review the in-app explanation before making a change. For account or data questions, choose Privacy or data request in the form.</p></details>
+    <div class="mp-help-links"><a href="/faq/">More questions and answers <span aria-hidden="true">↗</span></a><a href="/privacy/">Privacy Policy <span aria-hidden="true">↗</span></a><a href="/delete-account/">Account deletion options <span aria-hidden="true">↗</span></a></div>
+    <p class="mp-form-note">Meal Planner is currently in private testing. The browser demo is a separate sample experience and does not connect to a real household.</p>
+  </aside>
+</section>

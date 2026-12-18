@@ -59,16 +59,53 @@ describe('Catalog choice native sheet', () => {
     mockScope = 'test-scope';
   });
 
-  it('keeps Use custom unit outside long search results and retains a usable custom-entry save', async () => {
+
+  it('preserves a bounded native frame for long calendar choices and can select the final option', async () => {
+    const onSelect = jest.fn();
+    const field = await render(<ChoicePicker label="Calendar" value="Create a Meal Planner calendar" selectedId="create" choices={[{ id: 'create', label: 'Create a Meal Planner calendar' }, ...Array.from({ length: 30 }, (_, index) => ({ id: `calendar-${index}`, label: `Family calendar ${index}` }))]} onSelect={onSelect} />);
+    await fireEvent.press(field.getByTestId('choice-picker-field'));
+    const [content, options] = mockPresent.mock.calls.at(-1)!;
+    expect(options).toEqual({ direct: true, detents: [0.58, 0.94] });
+    const sheet = await render(content as React.ReactElement);
+    expect(sheet.getByTestId('catalog-choice-sheet').props.collapsable).toBe(false);
+    expect(sheet.getByTestId('catalog-choice-header').props.collapsable).toBe(false);
+    expect(StyleSheet.flatten(sheet.getByTestId('catalog-choice-scroll').props.style)).toMatchObject({ flex: 1, minHeight: 0 });
+    expect(sheet.queryByTestId('catalog-choice-footer')).toBeNull();
+    await fireEvent.changeText(sheet.getByLabelText('Search Calendar'), 'Family calendar 29');
+    await fireEvent.press(sheet.getByRole('button', { name: 'Family calendar 29' }));
+    expect(onSelect).toHaveBeenCalledWith('calendar-29'); expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+  it('preserves native footer actions below the scrolling list in related Catalog pickers', async () => {
+    const view = await openPicker(Array.from({ length: 30 }, (_, index) => ({ id: `store-${index}`, label: `Store ${index}` })), { label: 'Store', createLabel: 'Create store', manageLabel: 'Manage stores' });
+    const footer = view.getByTestId('catalog-choice-footer');
+    expect(footer.props.collapsable).toBe(false);
+    expect(within(footer).getByRole('button', { name: 'Create store' })).toBeTruthy();
+    expect(within(view.getByTestId('catalog-choice-scroll')).queryByRole('button', { name: 'Manage stores' })).toBeNull();
+  });
+  it('anchors a plain custom-unit action after search results and retains a fixed custom-entry save', async () => {
     const onCustomSelect = jest.fn();
     const field = await render(<ChoicePicker label="Unit" choices={Array.from({ length: 40 }, (_, index) => ({ id: `unit-${index}`, label: `Unit ${index}` }))} value="" searchable onSelect={jest.fn()} onCustomSelect={onCustomSelect} />);
     await fireEvent.press(field.getByTestId('choice-picker-field'));
-    const [content] = mockPresent.mock.calls.at(-1)!;
+    const [content, options] = mockPresent.mock.calls.at(-1)!;
+    expect(options).toMatchObject({ initialDetent: 1, detents: [0.58, 0.94] });
     const sheet = await render(content as React.ReactElement);
+    await fireEvent(sheet.getByLabelText('Search Unit'), 'focus');
     await fireEvent.changeText(sheet.getByLabelText('Search Unit'), 'Unit 39');
+    expect(sheet.getByTestId('catalog-custom-unit-action').props.collapsable).toBe(false);
+    expect(within(sheet.getByTestId('catalog-custom-unit-action')).getByRole('button', { name: 'Use custom unit' })).toBeTruthy();
     expect(sheet.getByRole('button', { name: 'Unit 39' })).toBeTruthy();
     expect(within(sheet.getByTestId('catalog-choice-scroll')).queryByRole('button', { name: 'Use custom unit' })).toBeNull();
+    const action = sheet.getByRole('button', { name: 'Use custom unit' });
+    const actionStyle = StyleSheet.flatten(action.props.style);
+    expect(actionStyle.borderTopWidth).toBe(StyleSheet.hairlineWidth);
+    expect(actionStyle.backgroundColor).toBeUndefined();
+    expect(actionStyle.borderRadius).toBeUndefined();
+    const siblings = sheet.getByTestId('catalog-choice-sheet').children;
+    expect(siblings.indexOf(sheet.getByTestId('catalog-custom-unit-action'))).toBeGreaterThan(siblings.indexOf(sheet.getByTestId('catalog-choice-scroll')));
+
     await fireEvent.press(sheet.getByRole('button', { name: 'Use custom unit' }));
+    expect(within(sheet.getByTestId('catalog-custom-unit-scroll')).queryByRole('button', { name: 'Use custom unit' })).toBeNull();
+    expect(sheet.getByTestId('catalog-custom-unit-footer').props.collapsable).toBe(false);
     await fireEvent.changeText(sheet.getByLabelText('Custom recipe unit'), 'pinch');
     await fireEvent.press(sheet.getByRole('button', { name: 'Use custom unit' }));
     expect(onCustomSelect).toHaveBeenCalledWith('pinch');
@@ -119,7 +156,7 @@ describe('Catalog choice native sheet', () => {
 
   it('keeps a long searchable list and query filtering inside the native route content', async () => {
     const view = await openPicker(Array.from({ length: 10 }, (_value, index) => ({ id: `category-${index}`, label: `Category ${index}` })));
-    expect(view.sheetOptions).toEqual({ detents: [0.58, 0.94] });
+    expect(view.sheetOptions).toEqual({ direct: true, detents: [0.58, 0.94] });
     expect(view.getByTestId('catalog-choice-keyboard-area')).toBeTruthy();
     expect(view.getByTestId('catalog-choice-sheet')).toBeTruthy();
     await fireEvent.changeText(view.getByLabelText('Search Category'), 'Category 9');
@@ -130,7 +167,7 @@ describe('Catalog choice native sheet', () => {
 
   it('keeps short lists compact and displays category emoji and separate Create/Manage actions', async () => {
     const view = await openPicker([{ id: 'produce', label: 'Produce', emoji: '🥬' }]);
-    expect(view.sheetOptions).toEqual({ detents: [0.38, 0.76] });
+    expect(view.sheetOptions).toEqual({ direct: true, detents: [0.38, 0.76] });
     expect(view.queryByLabelText('Search Category')).toBeNull();
     expect(view.getByText('🥬')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Create category' })).toBeTruthy();
@@ -179,7 +216,7 @@ describe('Catalog choice native sheet', () => {
     />);
     await fireEvent.press(field.getByTestId('choice-picker-field'));
     const [content, options] = mockPresent.mock.calls.at(-1)!;
-    expect(options).toEqual({ detents: [0.58, 0.94], initialDetent: 1 });
+    expect(options).toEqual({ direct: true, detents: [0.58, 0.94], initialDetent: 1 });
     const sheet = await render(content as React.ReactElement);
     expect(sheet.getByRole('button', { name: 'Add unit' })).toBeTruthy();
     expect(within(sheet.getByTestId('catalog-choice-scroll')).queryByRole('button', { name: 'Add unit' })).toBeNull();

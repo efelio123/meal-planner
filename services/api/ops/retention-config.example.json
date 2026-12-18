@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "daily_config": "/private/recovery/config.json",
+  "catalogue_root": "/private/recovery/state/catalogue",
+  "snapshot_roots": ["/private/recovery/snapshots"],
+  "inspection_roots": [
+    "/private/recovery/snapshots",
+    "/private/known-family-backups",
+    "/private/synced/Meal Planner encrypted"
+  ],
+  "cloud_receipts": ["/private/recovery/state/cloud-verification.json"],
+  "cloud_observation": "/private/recovery/observations/observation-ID/observation.json",
+  "report_root": "/private/recovery/retention-reports",
+  "apply_state_root": "/private/recovery/retention-attempts"
+}

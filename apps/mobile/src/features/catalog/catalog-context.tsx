@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useContext, useMemo, useState } from 'react';
 
 export type CatalogChangeKind = 'items' | 'choices' | 'all';
-export type CatalogChoiceKind = 'category' | 'store' | 'shopping-unit';
+export type CatalogChoiceKind = 'category' | 'store' | 'store-section' | 'shopping-unit';
 export type CatalogChoiceResult = { kind: CatalogChoiceKind; id: string; label: string; itemType?: 'food' | 'household' };
 
 type CatalogContextValue = {

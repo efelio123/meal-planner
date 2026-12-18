@@ -1,3 +1,4 @@
+import { visualStyles } from '@/components/visual-roles';
 import { useAuth } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -41,7 +42,7 @@ export default function CreateHousehold() {
   };
 
   return <Screen layout="standalone"><View style={styles.content}>
-    <Text style={[styles.title, { color: theme.text }]}>Create household</Text>
+    <Text accessibilityRole="header" style={[visualStyles.entryTitle, { color: theme.text }]}>Create household</Text>
     <ThemedInput accessibilityLabel="Household name" autoCapitalize="words" onChangeText={setName} placeholder="Household name" value={name} />
     <TimeZonePicker onChange={setTimeZone} value={timeZone} />
     <Text style={[styles.hint, { color: theme.textSecondary }]}>Your device time zone is suggested. You can search and change it.</Text>
@@ -53,7 +54,6 @@ export default function CreateHousehold() {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  title: { fontSize: 30, fontWeight: '700' },
   hint: { fontSize: 14 },
   error: {},
 });

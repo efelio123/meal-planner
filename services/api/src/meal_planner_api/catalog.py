@@ -250,6 +250,7 @@ _ITEM_SELECT = """
              WHEN custom.id IS NOT NULL AND custom.archived_at IS NULL THEN 'household'
              ELSE NULL END AS shopping_unit_source,
         ci.custom_shopping_unit_id::text AS custom_shopping_unit_id,
+        section.id::text AS store_section_id, section.name AS store_section_name,
         ci.preferred_store_id::text AS preferred_store_id,
         CASE WHEN s.archived_at IS NULL THEN s.name ELSE NULL END AS preferred_store_name,
         ci.recipe_measurement_dimension, ci.recipe_measurement_unit_code,
@@ -261,6 +262,7 @@ _ITEM_SELECT = """
     LEFT JOIN catalog_categories c ON c.household_id = ci.household_id AND c.id = ci.category_id
     LEFT JOIN catalog_shopping_units builtin ON builtin.code = ci.shopping_unit_code
     LEFT JOIN household_shopping_units custom ON custom.household_id = ci.household_id AND custom.id = ci.custom_shopping_unit_id
+    LEFT JOIN catalog_store_sections section ON section.household_id = ci.household_id AND section.id = ci.store_section_id
     LEFT JOIN catalog_stores s ON s.household_id = ci.household_id AND s.id = ci.preferred_store_id
     LEFT JOIN recipe_measurement_units recipe
         ON recipe.code = ci.recipe_measurement_unit_code AND recipe.dimension = ci.recipe_measurement_dimension
@@ -321,6 +323,11 @@ def _check_reference(connection, household_id: str, values: dict) -> None:
             raise _conflict("CATALOG_REFERENCE_ARCHIVED", "That category is no longer available. Refresh choices and select another.")
         if category["item_type"] != item_type:
             raise _invalid("Choose a category for this item type.")
+
+    if values.get("store_section_id") and not connection.execute(text("""
+        SELECT 1 FROM catalog_store_sections WHERE household_id = :home AND id = :section
+    """), {"home": household_id, "section": values["store_section_id"]}).scalar_one_or_none():
+        raise _not_found()
 
     store_id = values.get("preferred_store_id")
     if store_id is not None:
@@ -385,7 +392,7 @@ def create_item(user: CurrentUser, household_id: str, values: dict, engine: Engi
     item_type = values["item_type"]
     if item_type not in ITEM_TYPES:
         raise _invalid("Item type must be food or household.")
-    item = {**values, "name": name, "normalized_name": normalized_name}
+    item = {"store_section_id": None, **values, "name": name, "normalized_name": normalized_name}
     with (engine or get_engine()).begin() as connection:
         lock_household(connection, household_id, user.id)
         require_permissions(connection, household_id, user.id, "catalog.items.create")
@@ -394,11 +401,11 @@ def create_item(user: CurrentUser, household_id: str, values: dict, engine: Engi
         created_id = connection.execute(text("""
             INSERT INTO catalog_items (
                 household_id, item_type, category_id, name, normalized_name,
-                shopping_unit_code, custom_shopping_unit_id, preferred_store_id,
+                shopping_unit_code, custom_shopping_unit_id, preferred_store_id, store_section_id,
                 recipe_measurement_dimension, recipe_measurement_unit_code, created_by_user_id
             ) VALUES (
                 :household_id, :item_type, :category_id, :name, :normalized_name,
-                :shopping_unit_code, :custom_shopping_unit_id, :preferred_store_id,
+                :shopping_unit_code, :custom_shopping_unit_id, :preferred_store_id, :store_section_id,
                 :recipe_measurement_dimension, :recipe_measurement_unit_code, :user_id
             ) RETURNING id::text
         """), {**item, "household_id": household_id, "user_id": user.id}).scalar_one()
@@ -418,7 +425,7 @@ def update_item(user: CurrentUser, household_id: str, item_id: str, values: dict
             SELECT id::text AS id, item_type, category_id::text AS category_id, name,
                 normalized_name,
                 shopping_unit_code, custom_shopping_unit_id::text AS custom_shopping_unit_id,
-                preferred_store_id::text AS preferred_store_id, recipe_measurement_dimension,
+                store_section_id::text AS store_section_id, preferred_store_id::text AS preferred_store_id, recipe_measurement_dimension,
                 recipe_measurement_unit_code
             FROM catalog_items
             WHERE household_id = :household_id AND id = :item_id AND archived_at IS NULL
@@ -447,7 +454,7 @@ def update_item(user: CurrentUser, household_id: str, item_id: str, values: dict
                 item_type = :item_type, category_id = :category_id, name = :name,
                 normalized_name = :normalized_name, shopping_unit_code = :shopping_unit_code,
                 custom_shopping_unit_id = :custom_shopping_unit_id,
-                preferred_store_id = :preferred_store_id,
+                preferred_store_id = :preferred_store_id, store_section_id = :store_section_id,
                 recipe_measurement_dimension = :recipe_measurement_dimension,
                 recipe_measurement_unit_code = :recipe_measurement_unit_code,
                 updated_at = CURRENT_TIMESTAMP
@@ -585,6 +592,29 @@ def archive_category(
             UPDATE catalog_categories SET archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
             WHERE household_id = :household_id AND id = :id
         """), {"household_id": household_id, "id": category_id})
+
+
+def list_sections(user: CurrentUser, household_id: str, engine: Engine | None = None) -> list[dict]:
+    with (engine or get_engine()).connect() as connection:
+        _require_member(connection, household_id, user.id)
+        rows = connection.execute(text("""
+            SELECT id::text AS id, name FROM catalog_store_sections
+            WHERE household_id = :home ORDER BY normalized_name, id
+        """), {"home": household_id}).mappings()
+        return [dict(row) for row in rows]
+
+
+def create_section(user: CurrentUser, household_id: str, name: str, engine: Engine | None = None) -> dict:
+    clean, _ = _clean_name(name, max_length=120, label="Section name")
+    with (engine or get_engine()).begin() as connection:
+        lock_household(connection, household_id, user.id)
+        require_permissions(connection, household_id, user.id, "catalog.stores.create")
+        row = connection.execute(text("""
+            INSERT INTO catalog_store_sections (household_id, name) VALUES (:home, :name)
+            ON CONFLICT (household_id, normalized_name) DO UPDATE SET name = catalog_store_sections.name
+            RETURNING id::text AS id, name
+        """), {"home": household_id, "name": clean}).mappings().one()
+        return dict(row)
 
 
 def create_store(user: CurrentUser, household_id: str, name: str, engine: Engine | None = None) -> dict:
