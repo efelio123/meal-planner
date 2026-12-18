@@ -1,8 +1,8 @@
 """Household store sections for Catalog and Shopping."""
 from alembic import op
 
-revision = "store_sections"
-down_revision = "deletion_history"
+revision = "family_store_sections"
+down_revision = "widget_devices"
 branch_labels = None
 depends_on = None
 

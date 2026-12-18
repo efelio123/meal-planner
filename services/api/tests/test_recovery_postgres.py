@@ -105,7 +105,7 @@ def export_after_deletion(w, **kwargs):
         w["config"].database,
         "postgres",
         w["config"].scope,
-        "store_sections",
+        "merge_store_sections",
         w["config"].system_id,
     )
     return config, publish_journal(
